@@ -1,0 +1,27 @@
+# Workspace for a job search: hiring managers are the "buyers",
+# and a company hiring for the role you do is the signal.
+name: Job hunt (DE)
+offer: >
+  GTM Engineer who builds signal-led outbound systems end to end:
+  signals, lists, sequences, reply handling and the CRM behind them.
+personas:
+  - name: Founders
+    titles: [Founder, Co-Founder, CEO]
+  - name: Growth and revenue leaders
+    titles: [Head of Growth, VP Growth, Head of RevOps, VP Sales, CMO, Marketing Director]
+  - name: Talent partners
+    titles: [Talent Partner, Head of Talent, Recruiter]
+markets:
+  countries: [DE]
+  cities: [Berlin, Munich, Hamburg]
+  headcount: [5, 500]
+  industries: [Software, SaaS]
+exclusions:
+  companies: []
+  domains: []
+  keywords: [Werkstudent, Praktikum, internship]
+languages: [en, de]
+timezone: Europe/Berlin
+packs: [job-hunt]
+careerOps:
+  enabled: true

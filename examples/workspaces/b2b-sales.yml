@@ -1,0 +1,23 @@
+# Workspace for selling a B2B product: a company hiring for the
+# problem you solve, or one that just raised, is the signal.
+name: Acme sales (EU)
+offer: >
+  Acme helps finance teams at scale-ups close the books in three days
+  instead of ten.
+personas:
+  - name: Finance leaders
+    titles: [CFO, VP Finance, Head of Finance, Finance Director]
+    seniority: [Head, VP, C-level]
+  - name: Accounting managers
+    titles: [Head of Accounting, Accounting Manager, Controller]
+markets:
+  countries: [DE, AT, CH, NL]
+  headcount: [51, 1000]
+  industries: [Software, Fintech, E-commerce]
+exclusions:
+  companies: [Acme]
+  domains: [acme.example]
+  keywords: []
+languages: [en, de]
+timezone: Europe/Berlin
+packs: [b2b-sales]

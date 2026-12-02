@@ -4,5 +4,5 @@ _lift/
 .env.*
 *.db
 *.db-*
-workspaces/
+/workspaces/
 .DS_Store

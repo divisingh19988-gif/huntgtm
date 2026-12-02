@@ -77,7 +77,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
 | Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
 | Funding signal from EU news feeds: company, amount, round, date | ✅ shipped | [`funding.ts`](packages/signals/src/funding.ts) |
-| Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
+| Reddit asks and complaints about competitors (needs a free Reddit app) | ✅ shipped, tested against mocks | [`reddit.ts`](packages/signals/src/reddit.ts) |
+| Post-engager, inbound and list signals | 🛠 next (phase 1) | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer and review queue | 📋 phase 2 | |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
@@ -168,6 +169,10 @@ A company posting a role that matches your phrases. The rules:
 
 A company announcing a round in [EU-Startups](https://www.eu-startups.com) or [Tech.eu](https://tech.eu). The headline must contain an amount, a funding verb and a company name, or the item is skipped: the parser never guesses a company. VC fund launches are excluded. The same round reported by both feeds becomes one signal with both links. Country is taken from the headline when it says ("Berlin-based", "France's"). A live run on 2 December 2026 turned 30 feed items into 14 signals.
 
+### Reddit asks and complaints (shipped)
+
+Posts asking for a tool like yours ("any alternative to X?", "what CRM do you use?") or complaining about a named competitor. Reddit refuses unauthenticated API calls, so this needs a free Reddit app ([CREDENTIALS](docs/CREDENTIALS.md)). Reddit users are anonymous, so these are **listening signals** with no company: open the thread and answer it yourself.
+
 ### Job sources
 
 | Source | Covers | Needs | Config |
@@ -188,7 +193,6 @@ A source that is not configured returns nothing and logs one line. A source that
 
 | Signal | Source | Phase |
 |---|---|---|
-| People asking for a tool like yours, or complaining about a competitor | Reddit search | 1 |
 | People engaging with a competitor's or your own LinkedIn posts | Unipile | 3 |
 | Inbound signups and form fills | Webhook, HubSpot | 5 |
 | Lists: CSV, Sales Navigator, founder cohorts, GitHub stargazers | Import | 1 to 6 |
@@ -320,6 +324,7 @@ huntgtm/
 | [ROADMAP](docs/ROADMAP.md) | Phases, what each one ships, how it is verified |
 | [CONTRIBUTING](CONTRIBUTING.md) | Dev setup, tests, adding a source |
 | [SECURITY](SECURITY.md) | Reporting a vulnerability, how secrets are handled |
+| [CREDENTIALS](docs/CREDENTIALS.md) | Every key huntgtm can use, what it costs, what works without it |
 
 ## License
 

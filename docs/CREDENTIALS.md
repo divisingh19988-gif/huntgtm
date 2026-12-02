@@ -1,0 +1,14 @@
+# Credentials
+
+Everything that needs an account or key, how to get it, and what works without it. huntgtm reads credentials from environment variables only; they are never written to workspace files or logs.
+
+| Feature | Variable(s) | Cost | How to get it | Without it |
+|---|---|---|---|---|
+| Reddit asks and complaints | `HUNTGTM_REDDIT_CLIENT_ID`, `HUNTGTM_REDDIT_CLIENT_SECRET` | Free | reddit.com/prefs/apps, create a **script** app, copy the id under its name and the secret | Reddit source returns nothing |
+| Adzuna jobs | `HUNTGTM_ADZUNA_ID`, `HUNTGTM_ADZUNA_KEY` | Free tier | developer.adzuna.com | Source skipped |
+| Jooble jobs | `HUNTGTM_JOOBLE_KEY` | Free | jooble.org/api/about | Source skipped |
+| Company job boards | `HUNTGTM_GREENHOUSE_TOKENS`, `HUNTGTM_ASHBY_BOARDS`, `HUNTGTM_PERSONIO_COMPANIES`, `HUNTGTM_RECRUITEE_COMPANIES`, `HUNTGTM_SMARTRECRUITERS_COMPANIES` | Free, no key | Board names from each company's careers URL ([SIGNALS](SIGNALS.md#job-sources)) | Those boards are not read |
+
+Sources that need nothing: Arbeitnow, Bundesagentur fuer Arbeit, EU-Startups and Tech.eu funding feeds.
+
+Rows are added here as each integration ships (email, LinkedIn, CRMs).

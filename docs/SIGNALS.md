@@ -69,6 +69,17 @@ VC fund launches ("launches €200M second fund") are skipped. One signal per co
 
 **Strength**: 0.5, +0.1 at 1M or +0.2 at 10M (face value, any currency), +0.1 for a seed to series C round.
 
+## Reddit asks and complaints
+
+`fetchRedditSignals({ phrases, competitors, subreddits })` in [`packages/signals/src/reddit.ts`](../packages/signals/src/reddit.ts). Needs `HUNTGTM_REDDIT_CLIENT_ID` and `HUNTGTM_REDDIT_CLIENT_SECRET` from a free Reddit script app; Reddit answers 403 to unauthenticated API calls.
+
+| Kind | Rule | Strength |
+|---|---|---|
+| `complaint` | A named competitor plus a negative word (expensive, switching from, cancel, hate...) | 0.8 |
+| `ask` | A request phrase (looking for, alternative to, any tool, what do you use...) or a title ending in "?" | 0.65 |
+
++0.1 when the thread has 10 or more comments. Posts older than 30 days, deleted authors and AutoModerator are skipped. Each phrase is searched in quotes, newest first, optionally inside chosen subreddits. These signals have no company and are stored without an account.
+
 ## Job sources
 
 All in [`packages/signals/src/jobs/sources`](../packages/signals/src/jobs/sources). Each implements:

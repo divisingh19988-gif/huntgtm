@@ -123,6 +123,16 @@ export function storeSignals(db: Db, drafts: SignalDraft[]): StoreResult {
 
   tx(db, () => {
     for (const d of drafts) {
+      // Listening signals (e.g. Reddit asks) have no company: store them without an account.
+      if (!d.company.trim()) {
+        const r = insSignal.run(
+          randomUUID(), d.dedupKey, d.type, null, d.summary, d.evidenceUrl, d.excerpt, d.strength,
+          JSON.stringify(d.payload), d.observedAt,
+        );
+        if (r.changes > 0) result.inserted++;
+        else result.duplicate++;
+        continue;
+      }
       if (suppressedReason(db, { company: d.company })) {
         result.suppressed.push(d.company);
         continue;

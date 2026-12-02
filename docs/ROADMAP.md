@@ -33,7 +33,7 @@ gantt
 
 - [x] Hiring signal with evidence, strength and dedup
 - [x] Funding signal from EU news feeds, with round, amount and date
-- [ ] Reddit asks and complaints
+- [x] Reddit asks and complaints (OAuth app-only; tested against mocks, needs a free Reddit app to run live)
 - [ ] CSV and list import
 - [x] Fix Bundesagentur source: moved to API v6, employment offers only
 - [x] Market filter: country inferred from location and URL

@@ -13,3 +13,5 @@ export {
   type WorkspaceConfig,
 } from "./workspace.ts";
 export { suppressedReason, suppress, normLinkedin, type Contact } from "./suppression.ts";
+export { parseCsv, csvRecords } from "./csv.ts";
+export { importPeopleCsv, mapHeaders, type ImportResult, type ImportOptions } from "./import.ts";

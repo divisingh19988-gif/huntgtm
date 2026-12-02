@@ -34,7 +34,7 @@ gantt
 - [x] Hiring signal with evidence, strength and dedup
 - [x] Funding signal from EU news feeds, with round, amount and date
 - [x] Reddit asks and complaints (OAuth app-only; tested against mocks, needs a free Reddit app to run live)
-- [ ] CSV and list import
+- [x] CSV and list import (Sales Navigator, Clay, Apollo, HubSpot headers; semicolon CSVs; dedup; do-not-contact)
 - [x] Fix Bundesagentur source: moved to API v6, employment offers only
 - [x] Market filter: country inferred from location and URL
 - [x] Intent score 0 to 100, tiers hot (65+), warm (35+), watching, with breakdown and reasons

@@ -78,7 +78,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
 | Funding signal from EU news feeds: company, amount, round, date | ✅ shipped | [`funding.ts`](packages/signals/src/funding.ts) |
 | Reddit asks and complaints about competitors (needs a free Reddit app) | ✅ shipped, tested against mocks | [`reddit.ts`](packages/signals/src/reddit.ts) |
-| Post-engager, inbound and list signals | 🛠 next (phase 1) | |
+| CSV and list import: Sales Navigator, Clay, Apollo, HubSpot exports | ✅ shipped | [`import.ts`](packages/core/src/import.ts) |
+| Post-engager signal (phase 3, needs LinkedIn) and inbound webhook signal (phase 5) | 📋 planned | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer and review queue | 📋 phase 2 | |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
@@ -173,6 +174,10 @@ A company announcing a round in [EU-Startups](https://www.eu-startups.com) or [T
 
 Posts asking for a tool like yours ("any alternative to X?", "what CRM do you use?") or complaining about a named competitor. Reddit refuses unauthenticated API calls, so this needs a free Reddit app ([CREDENTIALS](docs/CREDENTIALS.md)). Reddit users are anonymous, so these are **listening signals** with no company: open the thread and answer it yourself.
 
+### Lists (shipped)
+
+`importPeopleCsv(db, csvText, { source, signalStrength })` reads exports from Sales Navigator, Clay, Apollo, HubSpot or a spreadsheet: comma or semicolon separated, quoted fields, Excel BOM. Headers are matched by common names ("First Name", "Person Linkedin Url", "Company Name", "work_email"...). Each row needs a name plus an email or LinkedIn URL. Re-imports update people instead of duplicating them and only fill empty fields. Do-not-contact rows are skipped, and every skip comes back with its row number and reason.
+
 ### Job sources
 
 | Source | Covers | Needs | Config |
@@ -195,7 +200,7 @@ A source that is not configured returns nothing and logs one line. A source that
 |---|---|---|
 | People engaging with a competitor's or your own LinkedIn posts | Unipile | 3 |
 | Inbound signups and form fills | Webhook, HubSpot | 5 |
-| Lists: CSV, Sales Navigator, founder cohorts, GitHub stargazers | Import | 1 to 6 |
+| Founder cohorts, GitHub stargazers | Import | 6 |
 | Lookalikes of a seed customer, competitor case-study customers | Web research | 6 |
 
 ## The review queue

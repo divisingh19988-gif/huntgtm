@@ -2,6 +2,11 @@
   "name": "@huntgtm/signals",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "zod": "^4.4.3" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.4.3",
+    "@huntgtm/core": "workspace:*"
+  }
 }

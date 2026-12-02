@@ -27,6 +27,12 @@ importers:
         specifier: ^4.4.3
         version: 4.6.7
 
+  packages/score:
+    dependencies:
+      '@huntgtm/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/signals:
     dependencies:
       '@huntgtm/core':

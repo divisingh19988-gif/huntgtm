@@ -37,7 +37,7 @@ gantt
 - [ ] CSV and list import
 - [x] Fix Bundesagentur source: moved to API v6, employment offers only
 - [x] Market filter: country inferred from location and URL
-- [ ] Intent score 0 to 100, tiers hot (65+), warm (35+), watching, with breakdown
+- [x] Intent score 0 to 100, tiers hot (65+), warm (35+), watching, with breakdown and reasons
 - [ ] `huntgtm signals run` command
 - Verify: dry run on 20 real DE companies, every signal has a working evidence link
 

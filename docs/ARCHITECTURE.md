@@ -36,7 +36,7 @@ flowchart TB
 | `@huntgtm/core` | Workspace files, the schema, the rules every write follows | `zod`, `yaml` |
 | `@huntgtm/signals` | Fetching from sources, turning raw items into signals | `core`, `zod` |
 | `resolve` (planned) | Company to decision makers, contact details, cost ledger | `core` |
-| `score` (planned) | Intent 0 to 100 with tiers and a breakdown | `core` |
+| `@huntgtm/score` | Intent 0 to 100 with tiers, breakdown and reasons | `core` |
 | `writer` (planned) | Drafts about the signal, in the workspace's voice and language | `core` |
 | `sequencer` (planned) | Step graph, pacing, warm-up, freezing on reply | `core` |
 | `channels` (planned) | Email (Gmail, SMTP/IMAP, inbox pool) and LinkedIn (Unipile) | `core` |

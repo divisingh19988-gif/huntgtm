@@ -77,7 +77,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
 | Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
 | Funding, Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
-| Intent scoring with hot / warm / watching tiers | 🛠 next (phase 1) | |
+| Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer and review queue | 📋 phase 2 | |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
 | LinkedIn sending with warm-up and caps | 📋 phase 3 | |
@@ -114,7 +114,7 @@ console.log(signals.slice(0, 5).map((s) => `${s.strength}  ${s.summary}  ${s.evi
 With no configuration this pulls from Arbeitnow and the Bundesagentur fuer Arbeit. Pass `countries: ["DE"]` to `hiringSignals` to keep your market only. Add board tokens and keys (see [Signals](#signals)) for more coverage; narrow phrases like `gtm engineer` need those, because one free board rarely has them.
 
 > [!NOTE]
-> **Known limits.** Country is inferred from the location text and URL; postings whose country cannot be inferred are kept rather than dropped. Recruitment agencies posting on behalf of clients are not filtered yet (scoring, phase 1).
+> **Known limits.** Country is inferred from the location text and URL; postings whose country cannot be inferred are kept rather than dropped. Recruitment agencies posting for clients are recognised by name and scored down, unless the workspace targets recruiters.
 
 ## Core concepts
 
@@ -296,7 +296,8 @@ huntgtm/
 ├── examples/workspaces/    job-hunt.yml, b2b-sales.yml (validated by tests)
 ├── packages/
 │   ├── core/               workspaces, migrations, revisions, idempotency, suppression
-│   └── signals/            job sources + hiring signal
+│   ├── signals/            job sources, hiring signal, market filter
+│   └── score/              intent score, tiers, reasons
 ├── scripts/smoke.mjs       runs the packages under plain Node in CI
 └── .github/workflows/ci.yml  typecheck, tests, smoke
 ```
@@ -308,6 +309,7 @@ huntgtm/
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the packages fit, where state lives, why these choices |
 | [SCHEMA](docs/SCHEMA.md) | Every table and the rules the database enforces |
 | [SIGNALS](docs/SIGNALS.md) | Each source, its config, and how to add one |
+| [SCORING](docs/SCORING.md) | How intent scores, tiers and reasons are computed |
 | [SAFETY](docs/SAFETY.md) | Sending limits, warm-up, back-off, kill switch |
 | [COMPLIANCE](docs/COMPLIANCE.md) | GDPR and German UWG notes for outreach from the EU |
 | [COMPARISON](docs/COMPARISON.md) | Feature-by-feature comparison with PumpGTM, with sources |

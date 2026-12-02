@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
+  <title id="t">huntgtm pipeline</title>
+  <desc id="d">Six stages: signals, resolve people, score, approve, send, replies. Each card shows whether it is shipped or planned.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="420" rx="16" fill="#0b1020"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="40" y="54" font-size="24" font-weight="700" fill="#f8fafc">From a reason to talk, to a reply in your inbox</text>
+    <text x="40" y="82" font-size="15" fill="#94a3b8">Every stage writes to one SQLite file per workspace. Nothing leaves your laptop until you approve it.</text>
+
+    <!-- cards: x positions 40, 245, 450, 655, 860, 1065 ; width 175 -->
+    <g id="cards" font-size="14">
+      <!-- 1 Signals -->
+      <rect x="40" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#22d3ee"/>
+      <text x="58" y="152" font-size="13" fill="#22d3ee" font-weight="700">1  SIGNALS</text>
+      <text x="58" y="180" fill="#e2e8f0">Hiring posts</text>
+      <text x="58" y="202" fill="#e2e8f0">Funding rounds</text>
+      <text x="58" y="224" fill="#e2e8f0">Post engagers</text>
+      <text x="58" y="246" fill="#e2e8f0">Reddit / X asks</text>
+      <text x="58" y="268" fill="#e2e8f0">Inbound + lists</text>
+      <rect x="58" y="290" width="118" height="24" rx="12" fill="#14532d"/>
+      <text x="70" y="307" font-size="12" fill="#bbf7d0">hiring: shipped</text>
+
+      <line x1="217" y1="225" x2="243" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <!-- 2 Resolve -->
+      <rect x="245" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#334155"/>
+      <text x="263" y="152" font-size="13" fill="#94a3b8" font-weight="700">2  RESOLVE</text>
+      <text x="263" y="180" fill="#e2e8f0">Company to</text>
+      <text x="263" y="202" fill="#e2e8f0">decision makers</text>
+      <text x="263" y="224" fill="#e2e8f0">Work email</text>
+      <text x="263" y="246" fill="#e2e8f0">(pattern + MX)</text>
+      <text x="263" y="268" fill="#e2e8f0">Cost ledgered</text>
+      <rect x="263" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
+      <text x="275" y="307" font-size="12" fill="#cbd5e1">planned</text>
+
+      <line x1="422" y1="225" x2="448" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <!-- 3 Score -->
+      <rect x="450" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#334155"/>
+      <text x="468" y="152" font-size="13" fill="#94a3b8" font-weight="700">3  SCORE</text>
+      <text x="468" y="180" fill="#e2e8f0">Intent 0 to 100</text>
+      <text x="468" y="202" fill="#a3e635">hot  ≥ 65</text>
+      <text x="468" y="224" fill="#facc15">warm ≥ 35</text>
+      <text x="468" y="246" fill="#94a3b8">watching</text>
+      <text x="468" y="268" fill="#e2e8f0">With breakdown</text>
+      <rect x="468" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
+      <text x="480" y="307" font-size="12" fill="#cbd5e1">planned</text>
+
+      <line x1="627" y1="225" x2="653" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <!-- 4 Approve -->
+      <rect x="655" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#a3e635"/>
+      <text x="673" y="152" font-size="13" fill="#a3e635" font-weight="700">4  APPROVE</text>
+      <text x="673" y="180" fill="#e2e8f0">Draft written</text>
+      <text x="673" y="202" fill="#e2e8f0">about the signal</text>
+      <text x="673" y="224" fill="#e2e8f0">Shows why now</text>
+      <text x="673" y="246" fill="#e2e8f0">You approve,</text>
+      <text x="673" y="268" fill="#e2e8f0">edit or skip</text>
+      <rect x="673" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
+      <text x="685" y="307" font-size="12" fill="#cbd5e1">planned</text>
+
+      <line x1="832" y1="225" x2="858" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <!-- 5 Send -->
+      <rect x="860" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#334155"/>
+      <text x="878" y="152" font-size="13" fill="#94a3b8" font-weight="700">5  SEND</text>
+      <text x="878" y="180" fill="#e2e8f0">Email (inbox pool)</text>
+      <text x="878" y="202" fill="#e2e8f0">LinkedIn</text>
+      <text x="878" y="224" fill="#e2e8f0">Warm-up, caps,</text>
+      <text x="878" y="246" fill="#e2e8f0">business hours</text>
+      <text x="878" y="268" fill="#e2e8f0">Do-not-contact</text>
+      <rect x="878" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
+      <text x="890" y="307" font-size="12" fill="#cbd5e1">planned</text>
+
+      <line x1="1037" y1="225" x2="1063" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <!-- 6 Replies -->
+      <rect x="1065" y="120" width="175" height="210" rx="12" fill="#111a33" stroke="#334155"/>
+      <text x="1083" y="152" font-size="13" fill="#94a3b8" font-weight="700">6  REPLIES</text>
+      <text x="1083" y="180" fill="#e2e8f0">One inbox</text>
+      <text x="1083" y="202" fill="#e2e8f0">Classified</text>
+      <text x="1083" y="224" fill="#e2e8f0">Answer drafted</text>
+      <text x="1083" y="246" fill="#e2e8f0">Sequence frozen</text>
+      <text x="1083" y="268" fill="#e2e8f0">CRM updated</text>
+      <rect x="1083" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
+      <text x="1095" y="307" font-size="12" fill="#cbd5e1">planned</text>
+    </g>
+
+    <!-- feedback loop -->
+    <path d="M1152 332 C1152 390, 128 390, 128 332" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#arrow)"/>
+    <text x="500" y="404" font-size="13" fill="#64748b">Replies and results feed back into which signals and messages work</text>
+  </g>
+</svg>

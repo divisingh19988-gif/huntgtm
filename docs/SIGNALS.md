@@ -1,0 +1,96 @@
+# Signals
+
+A signal is a dated, sourced reason to contact someone now. The database refuses a signal without an `evidence_url` and an `observed_at`.
+
+```ts
+type SignalDraft = {
+  dedupKey: string;     // stable across re-runs of the same evidence
+  type: "hiring";       // more types in phase 1
+  company: string;
+  summary: string;      // the one-line why now shown on every draft
+  evidenceUrl: string;  // the page that proves it
+  excerpt: string;      // first 280 characters of the evidence
+  strength: number;     // 0 to 1
+  observedAt: string;   // ISO 8601
+  payload: { ... };     // type-specific detail, e.g. up to 5 postings
+};
+```
+
+## Hiring signal
+
+`hiringSignals(jobs, options)` in [`packages/signals/src/hiring.ts`](../packages/signals/src/hiring.ts).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `rolePhrases` | required | e.g. `["gtm engineer", "head of growth"]`. Every word of a phrase must be in the title as a whole word |
+| `maxAgeDays` | 30 | Postings older than this are dropped; undated ones are kept at lower strength |
+| `maxEvidence` | 5 | Postings kept per company, newest first |
+| `now` | current time | For tests and backfills |
+
+Matching normalises case and accents and splits on anything that is not a letter or digit, so "Senior GTM-Engineer (m/w/d)" contains `gtm` and `engineer`. "Programmatic Engineer" does not match `gtm engineer`, because `gtm` must be a whole word.
+
+**Strength**
+
+```
+strength = 0.4
+         + min(0.3, 0.1 × (matching postings − 1))
+         + 0.3 × max(0, 1 − age of newest posting / maxAgeDays)
+```
+
+capped at 1 and rounded to two decimals. Three fresh postings beat one stale one.
+
+**Storing**
+
+`storeSignals(db, drafts)` runs in one transaction:
+
+1. Skips companies on the do-not-contact list and reports them in `suppressed`.
+2. Finds the account by normalised company name ("ACME gmbh" and "Acme GmbH" are one account) or creates it.
+3. Inserts the signal unless its `dedupKey` already exists. The key is the company plus a hash of the evidence URLs, so a new posting makes a new signal and a re-run makes none.
+
+Returns `{ inserted, duplicate, suppressed }`.
+
+## Job sources
+
+All in [`packages/signals/src/jobs/sources`](../packages/signals/src/jobs/sources). Each implements:
+
+```ts
+interface JobSource {
+  id: string;
+  label: string;
+  fetch(query: { roles: string[]; locations: string[]; remote: boolean }): Promise<RawJob[]>;
+}
+```
+
+| id | API | Auth | Environment |
+|---|---|---|---|
+| `greenhouse` | `boards-api.greenhouse.io/v1/boards/<token>/jobs` | none | `HUNTGTM_GREENHOUSE_TOKENS` comma-separated board tokens |
+| `ashby` | `api.ashbyhq.com/posting-api/job-board/<board>` | none | `HUNTGTM_ASHBY_BOARDS` |
+| `personio` | `<company>.jobs.personio.de/xml` | none | `HUNTGTM_PERSONIO_COMPANIES` |
+| `recruitee` | `<company>.recruitee.com/api/offers` | none | `HUNTGTM_RECRUITEE_COMPANIES` |
+| `smartrecruiters` | `api.smartrecruiters.com/v1/companies/<id>/postings` | none | `HUNTGTM_SMARTRECRUITERS_COMPANIES` |
+| `arbeitnow` | `arbeitnow.com/api/job-board-api` | none | works without config |
+| `bundesagentur` | `rest.arbeitsagentur.de/jobboerse/jobsuche-service` | shared public API key (built in) | ⚠️ currently returns HTTP 403, fix in phase 1 |
+| `adzuna` | `api.adzuna.com/v1/api/jobs/de/search` | free key | `HUNTGTM_ADZUNA_ID`, `HUNTGTM_ADZUNA_KEY` |
+| `jooble` | `jooble.org/api/<key>` | free key | `HUNTGTM_JOOBLE_KEY` |
+
+`fetchAllSources(query, sources?)` runs them four at a time. A source that throws is logged and skipped; the others still return. Unconfigured sources return `[]` with one log line, so a partial setup just pulls from fewer places.
+
+**Finding board tokens.** The ATS sources need to know which companies to read. The token is in the company's careers URL: `boards.greenhouse.io/acme` gives `acme`, `jobs.ashbyhq.com/acme` gives `acme`, `acme.jobs.personio.de` gives `acme`.
+
+## Adding a source
+
+1. Copy the closest file in `jobs/sources/` and its `.test.ts`.
+2. Map the source's shape onto `RawJobSchema` in a pure, exported function and test that function with a fixture. No network in tests.
+3. Return `[]` for expected failures (missing config, 404, empty board). Throw only for bugs.
+4. Register it in `jobs/sources/index.ts`.
+5. `pnpm typecheck && pnpm test && pnpm smoke`.
+
+## Planned signal types
+
+| Type | Evidence | Strength drivers |
+|---|---|---|
+| `funding` | News article URL | Round size, recency, round type |
+| `ask` | Reddit or X post URL | Phrase match, recency, engagement |
+| `engaged` | LinkedIn post URL + reaction or comment | Competitor vs own post, comment vs like |
+| `inbound` | Form or signup event | Always high |
+| `list` | Import file and row | Set by the list |

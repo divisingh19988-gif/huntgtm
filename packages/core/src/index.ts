@@ -5,6 +5,7 @@ export { idempotent, hashBody } from "./idempotency.ts";
 export {
   createWorkspace,
   openWorkspace,
+  readWorkspaceConfig,
   listWorkspaces,
   huntHome,
   WorkspaceConfigSchema,

@@ -1,0 +1,86 @@
+# Roadmap
+
+Each phase ships something usable and has a way to prove it works. Status is kept honest: a box is only ticked when it is merged and tested.
+
+```mermaid
+gantt
+    title huntgtm phases (planned)
+    dateFormat YYYY-MM-DD
+    axisFormat %d %b
+    section Core
+    P0 Workspaces, schema, job sources        :done,    p0, 2026-12-02, 3d
+    P1 Signals, scoring, CRM basics           :active,  p1, after p0, 7d
+    section Outreach
+    P2 Writer, review queue, email, replies   :         p2, after p1, 7d
+    P3 LinkedIn, sequencer, warm-up, A/B      :         p3, after p2, 7d
+    P4 Inbox pool, deliverability, approvals  :         p4, after p3, 7d
+    section Surfaces
+    P5 MCP, REST, webhooks, CRM sync          :         p5, after p4, 7d
+    P6 Dashboard, extension, research tools   :         p6, after p5, 14d
+    P7 Play packs, benchmark                  :         p7, after p6, 7d
+```
+
+## P0: foundation (done)
+
+- [x] Workspaces: folder + SQLite file each, YAML config validated with zod
+- [x] Schema: 19 tables, transactional migrations
+- [x] Revisions, idempotency, one error shape
+- [x] Do-not-contact by email, domain, LinkedIn, company
+- [x] 9 job board and ATS adapters with tests
+- [x] CI: typecheck, tests, plain-Node smoke run
+
+## P1: signals (in progress)
+
+- [x] Hiring signal with evidence, strength and dedup
+- [ ] Funding signal from EU news feeds, with round, amount and date
+- [ ] Reddit asks and complaints
+- [ ] CSV and list import
+- [ ] Fix Bundesagentur source (HTTP 403 since lifting)
+- [ ] Market filter: drop or down-rank signals outside the workspace's countries
+- [ ] Intent score 0 to 100, tiers hot (65+), warm (35+), watching, with breakdown
+- [ ] `huntgtm signals run` command
+- Verify: dry run on 20 real DE companies, every signal has a working evidence link
+
+## P2: first outreach
+
+- [ ] Writer: drafts about the signal, English and German, length limits, no clichés
+- [ ] Review queue (CLI first): approve, edit, skip
+- [ ] Email sending from one inbox, plain text
+- [ ] Reply triage: classify, freeze, draft an answer
+- Verify: send to a test inbox, seeded replies are classified correctly
+
+## P3: LinkedIn
+
+- [ ] Unipile connection, sender health
+- [ ] Sequencer: step graph, waits, conditions, freeze on reply
+- [ ] Pacing and warm-up from [SAFETY](SAFETY.md)
+- [ ] A/B variants per step with reply-rate comparison
+- [ ] Post-engager signal
+- Verify: 14-day simulated clock test of caps, hours, warm-up and stop-on-reply
+
+## P4: scale email
+
+- [ ] Inbox pool with per-inbox caps and lead stickiness
+- [ ] SPF, DKIM, DMARC checks; bounce and complaint handling; inbox health
+- [ ] One inbox across channels; approvals from Slack or Telegram; daily digest
+
+## P5: surfaces
+
+- [ ] MCP server for Claude, Codex and other agents
+- [ ] Local REST API with OpenAPI 3.1
+- [ ] Signed webhooks with a delivery log and replay
+- [ ] CRM sync: HubSpot, Attio, Pipedrive, Clay
+
+## P6: tools
+
+- [ ] Local dashboard: queue, inbox, funnel, cost ledger
+- [ ] Browser extension: add the LinkedIn profile you are viewing
+- [ ] Setup from a website: map the market, propose plays
+- [ ] Lookalikes, competitor case-study customers
+- [ ] n8n node with a trigger
+
+## P7: packs and proof
+
+- [ ] Play packs: `job-hunt`, `b2b-sales`, `visibility` (AI search visibility checks)
+- [ ] Benchmark: the same GTM research tasks with and without huntgtm, blind-graded
+- [ ] Case study with real funnel numbers

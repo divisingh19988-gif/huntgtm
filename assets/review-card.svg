@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" role="img" aria-labelledby="t d">
+  <title id="t">Illustration of the planned review queue card</title>
+  <desc id="d">A draft message shown next to the signal that triggered it, its evidence link, the score breakdown, and approve, edit or skip buttons. This is a design illustration, not a screenshot.</desc>
+  <rect width="1280" height="560" rx="16" fill="#0b1020"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="40" y="50" font-size="22" font-weight="700" fill="#f8fafc">Today's queue</text>
+    <text x="196" y="50" font-size="15" fill="#64748b">12 drafts waiting · about 20 minutes</text>
+    <rect x="1040" y="28" width="200" height="30" rx="15" fill="#422006"/>
+    <text x="1058" y="48" font-size="13" fill="#fde68a">Design illustration</text>
+
+    <!-- left: person + why now -->
+    <rect x="40" y="80" width="520" height="440" rx="14" fill="#111a33" stroke="#334155"/>
+    <circle cx="88" cy="132" r="26" fill="#1e3a8a"/>
+    <text x="76" y="139" font-size="18" font-weight="700" fill="#dbeafe">MK</text>
+    <text x="128" y="126" font-size="19" font-weight="700" fill="#f8fafc">Mara K.</text>
+    <text x="128" y="150" font-size="14" fill="#94a3b8">Head of Growth · Acme GmbH · Berlin</text>
+    <rect x="440" y="112" width="96" height="28" rx="14" fill="#365314"/>
+    <text x="458" y="131" font-size="13" font-weight="700" fill="#d9f99d">HOT · 78</text>
+
+    <text x="64" y="200" font-size="12" font-weight="700" fill="#22d3ee" letter-spacing="1">WHY NOW</text>
+    <rect x="64" y="212" width="472" height="86" rx="10" fill="#0f172a" stroke="#1e293b"/>
+    <text x="82" y="240" font-size="15" fill="#e2e8f0">Acme GmbH is hiring: GTM Engineer (+1 more)</text>
+    <text x="82" y="264" font-size="13" fill="#94a3b8">Posted 2 days ago on their Personio board</text>
+    <text x="82" y="286" font-size="13" fill="#38bdf8">acme.jobs.personio.de/job/... ↗</text>
+
+    <text x="64" y="336" font-size="12" font-weight="700" fill="#22d3ee" letter-spacing="1">SCORE BREAKDOWN</text>
+    <g font-size="13" fill="#cbd5e1">
+      <text x="64" y="364">Persona fit</text>
+      <rect x="210" y="353" width="250" height="10" rx="5" fill="#1e293b"/><rect x="210" y="353" width="225" height="10" rx="5" fill="#a3e635"/>
+      <text x="474" y="364">0.90</text>
+      <text x="64" y="392">Signal strength</text>
+      <rect x="210" y="381" width="250" height="10" rx="5" fill="#1e293b"/><rect x="210" y="381" width="215" height="10" rx="5" fill="#a3e635"/>
+      <text x="474" y="392">0.86</text>
+      <text x="64" y="420">Recency</text>
+      <rect x="210" y="409" width="250" height="10" rx="5" fill="#1e293b"/><rect x="210" y="409" width="235" height="10" rx="5" fill="#a3e635"/>
+      <text x="474" y="420">0.94</text>
+      <text x="64" y="448">Market (DE, 51 to 200)</text>
+      <rect x="210" y="437" width="250" height="10" rx="5" fill="#1e293b"/><rect x="210" y="437" width="250" height="10" rx="5" fill="#a3e635"/>
+      <text x="474" y="448">1.00</text>
+    </g>
+    <text x="64" y="494" font-size="12" fill="#64748b">Not on do-not-contact · first touch · cost so far EUR 0.00</text>
+
+    <!-- right: draft -->
+    <rect x="590" y="80" width="650" height="440" rx="14" fill="#111a33" stroke="#334155"/>
+    <text x="614" y="118" font-size="12" font-weight="700" fill="#22d3ee" letter-spacing="1">DRAFT · EMAIL · STEP 1 OF 3</text>
+    <text x="614" y="150" font-size="15" fill="#94a3b8">Subject</text>
+    <text x="690" y="150" font-size="15" fill="#f8fafc">the GTM Engineer role at Acme</text>
+    <line x1="614" y1="168" x2="1216" y2="168" stroke="#1e293b"/>
+    <g font-size="15" fill="#e2e8f0">
+      <text x="614" y="200">Hi Mara,</text>
+      <text x="614" y="234">Saw Acme is hiring its first GTM Engineer. I build the system that</text>
+      <text x="614" y="258">role usually inherits: signals to lists to sequences to replies, all</text>
+      <text x="614" y="282">open source, so you can see exactly how it works before we talk.</text>
+      <text x="614" y="316">Would a 15 minute walkthrough this week be useful?</text>
+      <text x="614" y="350">Digvijay</text>
+    </g>
+    <text x="614" y="392" font-size="12" fill="#64748b">49 words · plain text · no tracking · opt-out line added</text>
+
+    <rect x="614" y="440" width="150" height="48" rx="10" fill="#a3e635"/>
+    <text x="653" y="470" font-size="16" font-weight="700" fill="#1a2e05">Approve</text>
+    <rect x="780" y="440" width="120" height="48" rx="10" fill="#1e293b" stroke="#334155"/>
+    <text x="823" y="470" font-size="16" fill="#e2e8f0">Edit</text>
+    <rect x="916" y="440" width="120" height="48" rx="10" fill="#1e293b" stroke="#334155"/>
+    <text x="958" y="470" font-size="16" fill="#e2e8f0">Skip</text>
+    <text x="1060" y="470" font-size="13" fill="#64748b">A / E / S keys</text>
+  </g>
+</svg>

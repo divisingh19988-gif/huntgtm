@@ -2,6 +2,7 @@
 -- Conventions: ids are TEXT (uuid), times are ISO 8601 UTC TEXT, money is integer minor units + currency.
 -- Every row a person can edit carries `revision`; writes must pass the revision they read.
 
+-- Companies. lifecycle is your assessment, never proof of payment.
 CREATE TABLE accounts (
   id            TEXT PRIMARY KEY,
   name          TEXT NOT NULL,
@@ -21,6 +22,7 @@ CREATE TABLE accounts (
 );
 CREATE UNIQUE INDEX accounts_domain ON accounts(domain) WHERE domain IS NOT NULL;
 
+-- People at accounts. Email and LinkedIn URL are each unique when present.
 CREATE TABLE people (
   id            TEXT PRIMARY KEY,
   account_id    TEXT REFERENCES accounts(id) ON DELETE SET NULL,
@@ -112,6 +114,7 @@ CREATE TABLE sequences (
   updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+-- Your sending accounts: inboxes and LinkedIn profiles, each with hours, cap, warm-up and health.
 CREATE TABLE senders (
   id            TEXT PRIMARY KEY,
   channel       TEXT NOT NULL CHECK (channel IN ('email','linkedin','x','instagram')),
@@ -177,6 +180,7 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_status ON messages(status);
 
+-- Inbound answers, classified, with a drafted response and your decision.
 CREATE TABLE replies (
   id            TEXT PRIMARY KEY,
   lead_id       TEXT REFERENCES leads(id) ON DELETE SET NULL,
@@ -192,6 +196,7 @@ CREATE TABLE replies (
   UNIQUE (channel, provider_id)
 );
 
+-- Deals on an account. Amounts in minor units per currency, never summed across currencies.
 CREATE TABLE opportunities (
   id            TEXT PRIMARY KEY,
   account_id    TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -220,6 +225,7 @@ CREATE TABLE events (
   occurred_at   TEXT NOT NULL
 );
 
+-- Next steps for an account or person.
 CREATE TABLE tasks (
   id            TEXT PRIMARY KEY,
   account_id    TEXT REFERENCES accounts(id) ON DELETE CASCADE,
@@ -230,7 +236,7 @@ CREATE TABLE tasks (
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
--- Do-not-contact. kind = email | linkedin | domain | company. Checked before every send and enrollment.
+-- Do-not-contact by email, linkedin, domain or company. Checked before every send and enrollment.
 CREATE TABLE suppressions (
   kind          TEXT NOT NULL CHECK (kind IN ('email','linkedin','domain','company')),
   value         TEXT NOT NULL,
@@ -259,6 +265,7 @@ CREATE TABLE idempotency (
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+-- Outbound webhook attempts, kept so failures can be inspected and replayed.
 CREATE TABLE webhook_deliveries (
   id            TEXT PRIMARY KEY,
   endpoint      TEXT NOT NULL,

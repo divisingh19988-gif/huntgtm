@@ -1,0 +1,61 @@
+# Sending safely
+
+> [!NOTE]
+> Sending is planned (phases 2 to 4). This page is the specification the sequencer is built and tested against. Until it ships, nothing in huntgtm sends anything.
+
+## The approval gate
+
+Nothing reaches a person unless all of these are true at the moment of sending:
+
+```mermaid
+flowchart LR
+    D["message<br/>status = draft"] -->|you approve| A["status = approved"]
+    A --> C1{"sequence approved<br/>at this revision?"}
+    C1 -->|no| H["held"]
+    C1 -->|yes| C2{"on do-not-contact?"}
+    C2 -->|yes| K["skipped, reason stored"]
+    C2 -->|no| C3{"lead frozen<br/>by a reply?"}
+    C3 -->|yes| H
+    C3 -->|no| C4{"inside sender hours,<br/>under today's cap?"}
+    C4 -->|no| W["wait for next window"]
+    C4 -->|yes| S["send, record provider id"]
+```
+
+- Saving or editing a sequence never makes it live. Approving it approves one exact revision; editing it afterwards returns it to draft.
+- Every reply, on any channel, freezes that person in every sequence until you decide.
+- A kill switch per workspace and per sender stops all sending at once.
+
+## LinkedIn
+
+LinkedIn does not allow automation in its user agreement, and accounts that look automated get restricted. These limits are deliberately below what LinkedIn itself tolerates.
+
+| Rule | Value |
+|---|---|
+| Warm-up for a new sender | 5, 7, 10, 12, then 15 connection requests a day |
+| Daily cap after warm-up | 15 by default, configurable up to 25 |
+| Weekly cap | 100 connection requests |
+| Other actions | Profile visits and likes share a cap of 60 a day |
+| Hours | Monday to Friday, 08:30 to 18:00 in the sender's timezone |
+| Pacing | The scheduler ticks every few minutes and acts on only some ticks, with random waits of 5 to 30 seconds between actions |
+| Note on connection requests | None by default. Free LinkedIn accounts get only a few notes a month |
+| LinkedIn refuses an invite for a limit | Stop invites for that sender; try one after 24 hours, then 48, then 72 |
+| Restriction or checkpoint | Pause the sender, alert, restart warm-up after you resolve it |
+| Accepted connections | Can be reported hours late; the sequencer never assumes instant acceptance |
+
+**Semi-manual mode.** For anyone who wants no automation on LinkedIn: huntgtm builds the queue and the drafts, opens each profile, and you press send. The sequencer then records what you did.
+
+## Email
+
+| Rule | Value |
+|---|---|
+| Format | Plain text, no open or click tracking, no images |
+| Opt-out | A short line in every first email; a reply like "not interested" or "unsubscribe" adds the address to do-not-contact |
+| Per-inbox caps | Set per sender; new inboxes start low and ramp |
+| Inbox pool | Leads stay with the inbox that first wrote to them |
+| DNS | SPF, DKIM and DMARC checked before an inbox may send |
+| Health | Bounces and spam complaints lower an inbox's health; below the threshold it pauses itself |
+| Hours | Same window as LinkedIn, in the sender's timezone |
+
+## What gets logged
+
+Every send stores the message, the sender, the provider's message id, the time and any error. Every paid lookup goes into `cost_ledger` with its price in real currency. You can always answer "who did we contact, why, from which account, and what did it cost".

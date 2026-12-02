@@ -62,6 +62,11 @@ function dirFor(slug: string, home: string) {
   return join(home, "workspaces", slug);
 }
 
+/** Read and validate a workspace.yml (or any YAML config file) from disk. */
+export function readWorkspaceConfig(path: string): WorkspaceConfig {
+  return WorkspaceConfigSchema.parse(parse(readFileSync(path, "utf8")));
+}
+
 export type Workspace = { slug: string; dir: string; config: WorkspaceConfig; db: Db };
 
 export function createWorkspace(slug: string, config: unknown, home = huntHome()): Workspace {

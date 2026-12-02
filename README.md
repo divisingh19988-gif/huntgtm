@@ -1,35 +1,318 @@
-# huntgtm
+<p align="center"><img src="assets/banner.svg" alt="huntgtm: find people with a reason to talk now, reach them from your own accounts, approve every send" width="100%"></p>
 
-Open, local-first, signal-led GTM engine. It finds people with a reason to talk now, drafts a message about that reason, waits for your approval, sends from your own email and LinkedIn accounts at a safe pace, and sorts the replies.
+<p align="center">
+<a href="https://github.com/divisingh19988-gif/huntgtm/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/divisingh19988-gif/huntgtm/actions/workflows/ci.yml/badge.svg"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
+<a href="https://nodejs.org"><img alt="Node 22.13+" src="https://img.shields.io/badge/node-22.13%2B-339933"></a>
+<a href="docs/SIGNALS.md"><img alt="Job sources: 9" src="https://img.shields.io/badge/job%20sources-9-22d3ee"></a>
+<a href="docs/SCHEMA.md"><img alt="Schema: 19 tables" src="https://img.shields.io/badge/schema-19%20tables-6f42c1"></a>
+<a href="https://nodejs.org/api/sqlite.html"><img alt="Storage: node:sqlite" src="https://img.shields.io/badge/storage-node%3Asqlite%2C%200%20native%20deps-0f172a"></a>
+<a href="docs/ROADMAP.md"><img alt="Status: phase 1 of 7" src="https://img.shields.io/badge/status-phase%201%20of%207-f59e0b"></a>
+</p>
 
-Status: early build (phase 0). Not ready for use yet.
+**huntgtm** is an open, local-first GTM engine. It watches for **signals** (a company hiring for the problem you solve, a fresh funding round, someone engaging with a competitor), finds the people behind them, writes a first message **about that reason**, waits for your approval, sends from **your own** email and LinkedIn accounts at a safe pace, and sorts the replies into one inbox.
+
+It runs on your laptop. Each market you sell into is a separate **workspace**: its own folder and SQLite file under `~/.huntgtm`, never inside this repo. One engine, many uses: a job search today (hiring managers are the buyers), an employer's pipeline tomorrow.
+
+> [!IMPORTANT]
+> **Early build.** The data core and the hiring signal are shipped and tested. Sending, replies, the MCP server and the dashboard are planned and marked as such everywhere below. Nothing here sends a message yet. See [ROADMAP](docs/ROADMAP.md).
+
+## Contents
+
+- [How it works](#how-it-works)
+- [What is shipped, what is planned](#what-is-shipped-what-is-planned)
+- [Quickstart](#quickstart)
+- [Core concepts](#core-concepts)
+- [Signals](#signals)
+- [The review queue](#the-review-queue)
+- [Sending safely](#sending-safely)
+- [Data model](#data-model)
+- [Design principles](#design-principles)
+- [How it compares](#how-it-compares)
+- [Repo layout](#repo-layout)
+- [Docs](#docs)
+
+## How it works
+
+<p align="center"><img src="assets/pipeline.svg" alt="Six stages: signals, resolve people, score, approve, send, replies, with a feedback loop" width="100%"></p>
+
+```mermaid
+flowchart LR
+    subgraph sources["Signal sources"]
+        J["Job boards and ATS<br/>9 adapters"]
+        F["Funding news<br/>(planned)"]
+        E["Post engagers<br/>(planned)"]
+        R["Reddit / X asks<br/>(planned)"]
+        I["Inbound + CSV lists<br/>(planned)"]
+    end
+
+    J & F & E & R & I --> S["signals<br/>evidence URL + date required"]
+    S --> A["accounts"]
+    A --> P["people<br/>resolve decision makers"]
+    P --> C["candidates<br/>intent 0 to 100"]
+    C -->|you pick good fits| L["leads<br/>in a sequence"]
+    L --> M["messages<br/>draft"]
+    M -->|you approve| Q["send queue<br/>pacing + do-not-contact"]
+    Q --> O["email / LinkedIn"]
+    O --> RP["replies<br/>classified, answer drafted"]
+    RP -->|you decide| CRM["CRM timeline<br/>opportunities"]
+
+    style S fill:#0f172a,stroke:#22d3ee,color:#e2e8f0
+    style M fill:#0f172a,stroke:#a3e635,color:#e2e8f0
+    style Q fill:#0f172a,stroke:#a3e635,color:#e2e8f0
+```
+
+Every arrow marked "you" is a human decision. The engine prepares; you approve.
+
+## What is shipped, what is planned
+
+| Area | Status | Where |
+|---|---|---|
+| Workspaces: one folder + SQLite file each, YAML config, slug validation | ✅ shipped | [`packages/core/src/workspace.ts`](packages/core/src/workspace.ts) |
+| Schema: 19 tables, migrations | ✅ shipped | [`packages/core/migrations`](packages/core/migrations) |
+| Safe edits: revision check, stale writes refused (409) | ✅ shipped | [`revision.ts`](packages/core/src/revision.ts) |
+| Safe retries: request ids, same id + different body refused | ✅ shipped | [`idempotency.ts`](packages/core/src/idempotency.ts) |
+| Do-not-contact by email, LinkedIn, domain, company | ✅ shipped | [`suppression.ts`](packages/core/src/suppression.ts) |
+| Job board and ATS adapters (9) | ✅ shipped | [`packages/signals/src/jobs`](packages/signals/src/jobs) |
+| Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
+| Funding, Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
+| Intent scoring with hot / warm / watching tiers | 🛠 next (phase 1) | |
+| Message writer and review queue | 📋 phase 2 | |
+| Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
+| LinkedIn sending with warm-up and caps | 📋 phase 3 | |
+| MCP server, REST API, webhooks | 📋 phase 5 | |
+| CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
+| Dashboard, browser extension, n8n node | 📋 phase 6 | |
+| Play packs: job-hunt, b2b-sales, visibility (AI search) | 📋 phase 7 | |
+
+## Quickstart
+
+Needs Node 22.13 or newer (it uses the built-in `node:sqlite`, so there are no native modules to compile) and pnpm.
+
+```sh
+git clone https://github.com/divisingh19988-gif/huntgtm.git
+cd huntgtm
+pnpm install
+pnpm typecheck && pnpm test && pnpm smoke
+```
+
+Create a workspace from one of the [examples](examples/workspaces) and pull live hiring signals into it:
+
+```js
+// try.mjs  (run with: node try.mjs)
+import { createWorkspace, readWorkspaceConfig } from "./packages/core/src/index.ts";
+import { fetchAllSources, hiringSignals, storeSignals } from "./packages/signals/src/index.ts";
+
+const ws = createWorkspace("demo", readWorkspaceConfig("examples/workspaces/job-hunt.yml"));
+const jobs = await fetchAllSources({ roles: ["marketing", "growth", "sales"], locations: ["Berlin"], remote: true });
+const signals = hiringSignals(jobs, { rolePhrases: ["marketing", "growth", "sales"], maxAgeDays: 30 });
+console.log(storeSignals(ws.db, signals));          // { inserted, duplicate, suppressed }
+console.log(signals.slice(0, 5).map((s) => `${s.strength}  ${s.summary}  ${s.evidenceUrl}`));
+```
+
+With no configuration this pulls from Arbeitnow only. A test run on 2 December 2026 stored 24 signals, each with a working evidence link. Add board tokens and keys (see [Signals](#signals)) for more coverage; narrow phrases like `gtm engineer` need those, because one free board rarely has them.
+
+> [!WARNING]
+> **Known issues.** The Bundesagentur fuer Arbeit source currently gets HTTP 403 from the API and returns nothing. There is no market filter yet, so results can include companies outside your countries. Both are phase 1 fixes. The workspace lands in `~/.huntgtm/workspaces/demo`; set `HUNTGTM_HOME` to put it elsewhere.
+
+## Core concepts
+
+| Concept | What it is |
+|---|---|
+| **Workspace** | One market you sell into. Own folder, own SQLite file, own [`workspace.yml`](examples/workspaces/job-hunt.yml): offer, personas, markets, exclusions, languages, timezone. Data never crosses workspaces. |
+| **Signal** | A dated, sourced reason to talk now. No evidence URL, no signal: the database refuses it. |
+| **Account / person** | The company and the people at it. Facts about them are stored as dated **observations** with their source, never silently overwritten. |
+| **Play** | A targeting rule plus a signal source plus a default sequence. "Heads of Growth at DE SaaS companies hiring a GTM Engineer" is a Play. |
+| **Candidate** | Someone a Play found, with an intent score, its breakdown, and your fit decision. |
+| **Sequence** | A graph of steps (connect, message, email, wait, engage) with conditions such as "not accepted after 7 days". |
+| **Lead** | One person in one sequence. Its stage only moves forward. Any reply freezes it on every channel. |
+| **Message** | One draft or send. It always carries its **why now**. Nothing leaves without `approved`. |
+| **Reply** | An inbound answer, classified, with a drafted response waiting for your decision. |
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    queued --> invited: connection request sent
+    queued --> messaged: email sent
+    invited --> accepted: they accept
+    accepted --> messaged
+    messaged --> followed_up
+    followed_up --> followed_up: next step
+    invited --> replied
+    messaged --> replied
+    followed_up --> replied
+    replied --> meeting_booked
+    queued --> skipped: do-not-contact or you skip
+    queued --> failed
+    note right of replied: any reply freezes the lead on every channel
+```
+
+## Signals
+
+A signal answers one question: **why would this person want to hear from you this week?**
+
+### Hiring signal (shipped)
+
+A company posting a role that matches your phrases. The rules:
+
+1. **Every word** of a role phrase must appear in the job title as a whole word. `gtm engineer` matches "Senior GTM Engineer (m/w/d)" and "Engineer, GTM Systems", not "GTM Lead".
+2. Postings older than the window (default 30 days) are dropped. Undated postings are kept at lower strength.
+3. Postings are grouped per company; up to 5 are kept as evidence, newest first.
+4. Strength = 0.4 base + 0.1 per extra matching posting (max +0.3) + up to 0.3 for freshness.
+5. Companies on the do-not-contact list are never stored. Re-runs never create duplicates.
+
+### Job sources
+
+| Source | Covers | Needs | Config |
+|---|---|---|---|
+| Greenhouse | Company boards | Board tokens | `HUNTGTM_GREENHOUSE_TOKENS=acme,beta` |
+| Ashby | Company boards | Board names | `HUNTGTM_ASHBY_BOARDS=acme,beta` |
+| Personio | DACH company boards | Company slugs | `HUNTGTM_PERSONIO_COMPANIES=acme,beta` |
+| Recruitee | Company boards | Company slugs | `HUNTGTM_RECRUITEE_COMPANIES=acme,beta` |
+| SmartRecruiters | Company boards | Company ids | `HUNTGTM_SMARTRECRUITERS_COMPANIES=acme,beta` |
+| Arbeitnow | DE tech jobs | Nothing | |
+| Bundesagentur fuer Arbeit | All of Germany (public API) | Nothing | ⚠️ currently HTTP 403, fix in phase 1 |
+| Adzuna | DE aggregator | Free API key | `HUNTGTM_ADZUNA_ID`, `HUNTGTM_ADZUNA_KEY` |
+| Jooble | Aggregator | Free API key | `HUNTGTM_JOOBLE_KEY` |
+
+A source that is not configured returns nothing and logs one line. A source that fails is skipped; the run continues. More in [docs/SIGNALS.md](docs/SIGNALS.md).
+
+### Planned signals
+
+| Signal | Source | Phase |
+|---|---|---|
+| Funding round, with round, amount and date | EU-Startups, Gruenderszene, Tech.eu feeds | 1 |
+| People asking for a tool like yours, or complaining about a competitor | Reddit search | 1 |
+| People engaging with a competitor's or your own LinkedIn posts | Unipile | 3 |
+| Inbound signups and form fills | Webhook, HubSpot | 5 |
+| Lists: CSV, Sales Navigator, founder cohorts, GitHub stargazers | Import | 1 to 6 |
+| Lookalikes of a seed customer, competitor case-study customers | Web research | 6 |
+
+## The review queue
+
+<p align="center"><img src="assets/review-card.svg" alt="Design illustration of the planned review card: the signal and its evidence link on the left, the score breakdown, and the draft with approve, edit and skip on the right" width="100%"></p>
+
+<sub>Design illustration of the planned phase 2 queue, not a screenshot.</sub>
+
+One sitting a day, about 20 minutes. Each card shows the person, the signal with its link, the score breakdown, and the draft written about that signal. You approve, edit or skip. Approved messages go to the send queue; nothing else does.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Signals
+    participant W as Writer
+    participant Y as You
+    participant Q as Send queue
+    participant C as Channel
+    participant R as Replies
+
+    S->>W: account + person + why now
+    W->>Y: draft (status: draft)
+    alt approve
+        Y->>Q: status: approved
+        Q->>Q: do-not-contact, caps, hours, warm-up
+        Q->>C: send from your account
+        C-->>R: reply arrives
+        R->>R: freeze lead, classify, draft answer
+        R->>Y: needs you
+        Y->>C: send / book / snooze / opt out
+    else edit
+        Y->>W: changed text, new revision
+    else skip
+        Y->>S: candidate marked not a fit
+    end
+```
+
+## Sending safely
+
+Planned for phases 3 and 4. The limits are fixed in the spec now so the code is built to them. Full detail in [docs/SAFETY.md](docs/SAFETY.md).
+
+| Rule | LinkedIn | Email |
+|---|---|---|
+| Warm-up | 5, 7, 10, 12, 15 invites a day over the first days | New inboxes start low and ramp |
+| Daily cap | Default 15 invites, hard max 25, weekly max 100 | Per inbox, set per workspace |
+| Hours | Mon to Fri, 08:30 to 18:00 in the sender's timezone | Same |
+| Pacing | Random waits between actions, not every tick acts | Spread across the window |
+| Back-off | LinkedIn refuses an invite: pause, retry once after 24, 48, 72 hours | Bounces and complaints pause the inbox |
+| Stop | Any reply on any channel freezes the lead | Same |
+| Format | Connection requests without a note by default | Plain text, no tracking, opt-out line |
+
+LinkedIn sending will use [Unipile](https://www.unipile.com), which acts on your own account. Automating LinkedIn is against LinkedIn's user agreement and can get an account restricted; the caps above are conservative on purpose, and a semi-manual mode (queue plus one-click send) is planned for anyone who prefers no automation.
+
+## Data model
+
+```mermaid
+erDiagram
+    accounts ||--o{ people : employs
+    accounts ||--o{ signals : "has reason to talk"
+    accounts ||--o{ opportunities : "deals"
+    accounts ||--o{ events : "timeline"
+    people ||--o{ observations : "dated facts"
+    plays ||--o{ candidates : finds
+    people ||--o{ candidates : "is"
+    sequences ||--o{ leads : contains
+    people ||--o{ leads : "enrolled as"
+    senders ||--o{ leads : "sends for"
+    leads ||--o{ messages : "drafts and sends"
+    leads ||--o{ replies : receives
+    leads ||--o{ lead_inputs : "waits for"
+```
+
+Plus `tasks`, `suppressions`, `cost_ledger`, `idempotency`, `webhook_deliveries`. Money is stored in minor units with its currency and never summed across currencies. Every editable row has a `revision`. Column-level reference in [docs/SCHEMA.md](docs/SCHEMA.md).
 
 ## Design principles
 
-1. **No evidence, no signal.** Every signal stores the URL and date that prove it. Every draft shows its "why now".
-2. **Nothing sends without an explicit approval.** Saving a sequence never makes it live.
-3. **One workspace per market.** Each workspace is its own folder and SQLite file under `~/.huntgtm`, outside this repo. Data from different companies never mixes and is never committed.
-4. **Every paid action is ledgered** in real currency, not opaque credits.
-5. **Do-not-contact is checked on every enrollment and send**, by email, LinkedIn profile, domain and company.
-6. **Edits are safe to retry.** Editable rows carry a revision; stale writes are refused. Writes take a request id; a retry never runs twice.
+1. **No evidence, no signal.** Every signal stores the URL and date that prove it, and every draft shows its why now.
+2. **Nothing sends without an explicit approval.** Saving a sequence never makes it live. Approving a sequence approves that exact revision.
+3. **Your data stays yours.** One workspace per market, stored outside the repo. No shared index across users.
+4. **Real money, not credits.** Every paid lookup is written to a cost ledger in its currency.
+5. **Do-not-contact is checked on every enrollment and every send.**
+6. **Safe to retry, safe to edit.** Request ids make retries harmless; revisions stop two edits from overwriting each other.
+7. **EU-ready by default.** Berlin hours, German and English drafts, opt-out lines, suppression on request, retention limits. See [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
+8. **Boring dependencies.** Node's built-in SQLite, zod, yaml. Every source is one file with its own tests.
 
-## Layout
+## How it compares
 
-| Path | What |
-|---|---|
-| `packages/core` | Workspaces, SQLite schema and migrations, revisions, idempotency, suppression |
-| `packages/signals` | Signal sources. Job boards and ATS adapters: Greenhouse, Ashby, Personio, Recruitee, SmartRecruiters, Arbeitnow, Adzuna, Jooble, Bundesagentur fuer Arbeit |
+huntgtm is inspired by hosted signal-led outbound products such as [PumpGTM](https://pumpgtm.com). The detailed, sourced comparison is in [docs/COMPARISON.md](docs/COMPARISON.md). In short:
 
-## Develop
+| | Hosted tools (e.g. PumpGTM) | huntgtm |
+|---|---|---|
+| Code | Hosted service, public API docs and clients | All of it, MIT |
+| Where data lives | Vendor cloud | Your laptop, one file per workspace |
+| Data vendors | Not named | Every source named, one file each |
+| Cost model | Seat price plus credits | Free core; real-currency ledger for paid lookups |
+| Signal evidence | Shown on candidates | Required by the database, shown on every draft |
+| EU focus | US-first | DE/EU sources, hours, languages and compliance notes |
+| Maturity | Live product with customers | Early build |
 
-Needs Node 22.13+ (uses the built-in `node:sqlite`) and pnpm.
+## Repo layout
 
-```sh
-pnpm install
-pnpm typecheck
-pnpm test
 ```
+huntgtm/
+├── assets/                 banner, pipeline diagram, review card illustration (SVG)
+├── docs/                   architecture, schema, signals, safety, compliance, comparison, roadmap
+├── examples/workspaces/    job-hunt.yml, b2b-sales.yml (validated by tests)
+├── packages/
+│   ├── core/               workspaces, migrations, revisions, idempotency, suppression
+│   └── signals/            job sources + hiring signal
+├── scripts/smoke.mjs       runs the packages under plain Node in CI
+└── .github/workflows/ci.yml  typecheck, tests, smoke
+```
+
+## Docs
+
+| Read | For |
+|---|---|
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the packages fit, where state lives, why these choices |
+| [SCHEMA](docs/SCHEMA.md) | Every table and the rules the database enforces |
+| [SIGNALS](docs/SIGNALS.md) | Each source, its config, and how to add one |
+| [SAFETY](docs/SAFETY.md) | Sending limits, warm-up, back-off, kill switch |
+| [COMPLIANCE](docs/COMPLIANCE.md) | GDPR and German UWG notes for outreach from the EU |
+| [COMPARISON](docs/COMPARISON.md) | Feature-by-feature comparison with PumpGTM, with sources |
+| [ROADMAP](docs/ROADMAP.md) | Phases, what each one ships, how it is verified |
+| [CONTRIBUTING](CONTRIBUTING.md) | Dev setup, tests, adding a source |
+| [SECURITY](SECURITY.md) | Reporting a vulnerability, how secrets are handled |
 
 ## License
 
-MIT
+[MIT](LICENSE). Built by Digvijay Singh Rathore in Berlin.

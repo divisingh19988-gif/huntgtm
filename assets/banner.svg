@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="t d">
+  <title id="t">huntgtm</title>
+  <desc id="d">Open, local-first, signal-led GTM engine</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#111a33"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#22d3ee"/>
+      <stop offset="0.7" stop-color="#a3e635"/>
+      <stop offset="1" stop-color="#a3e635" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.04"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <rect width="1280" height="320" fill="url(#grid)"/>
+
+  <!-- signal waveform, top right beside the wordmark: noise, then one clear spike = a reason to talk now -->
+  <path d="M740 150 L762 146 L780 154 L798 143 L816 156 L834 145 L852 152 L872 148 L886 150 L900 80 L914 172 L928 128 L942 150 L962 146 L980 154 L998 147 L1020 152 L1046 146 L1072 153 L1100 149 L1240 150"
+        fill="none" stroke="url(#wave)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="900" cy="80" r="8" fill="#a3e635"/>
+  <circle cx="900" cy="80" r="19" fill="none" stroke="#a3e635" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="900" cy="80" r="31" fill="none" stroke="#a3e635" stroke-opacity="0.18" stroke-width="2"/>
+  <line x1="919" y1="80" x2="944" y2="80" stroke="#334155" stroke-width="2"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#cbd5e1">
+    <rect x="944" y="50" width="300" height="60" rx="8" fill="#0f172a" stroke="#334155"/>
+    <text x="958" y="75" fill="#a3e635">signal  hiring  0.86</text>
+    <text x="958" y="97">Acme is hiring: GTM Engineer</text>
+  </g>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="72" y="148" font-size="84" font-weight="800" fill="#f8fafc" letter-spacing="-2">hunt<tspan fill="#22d3ee">gtm</tspan></text>
+    <text x="76" y="196" font-size="26" fill="#cbd5e1">Find people with a reason to talk now.</text>
+    <text x="76" y="230" font-size="26" fill="#cbd5e1">Reach them from your own accounts. Approve every send.</text>
+    <text x="76" y="276" font-size="16" fill="#64748b" letter-spacing="1.5">OPEN SOURCE  ·  LOCAL-FIRST  ·  EU-READY  ·  MCP-NATIVE</text>
+  </g>
+</svg>

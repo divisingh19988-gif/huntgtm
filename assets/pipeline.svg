@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
   <title id="t">huntgtm pipeline</title>
-  <desc id="d">Six stages: signals, resolve people, score, approve, send, replies. Each card shows whether it is shipped or planned.</desc>
+  <desc id="d">Six stages: signals, resolve people, score, approve, send, replies. Each card shows whether it is shipped, in progress or planned.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0 0 L10 5 L0 10 z" fill="#64748b"/>
@@ -21,8 +21,8 @@
       <text x="58" y="224" fill="#e2e8f0">Post engagers</text>
       <text x="58" y="246" fill="#e2e8f0">Reddit / X asks</text>
       <text x="58" y="268" fill="#e2e8f0">Inbound + lists</text>
-      <rect x="58" y="290" width="118" height="24" rx="12" fill="#14532d"/>
-      <text x="70" y="307" font-size="12" fill="#bbf7d0">hiring: shipped</text>
+      <rect x="58" y="290" width="112" height="24" rx="12" fill="#14532d"/>
+      <text x="70" y="307" font-size="12" fill="#bbf7d0">3 of 5 shipped</text>
 
       <line x1="217" y1="225" x2="243" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -47,8 +47,8 @@
       <text x="468" y="224" fill="#facc15">warm ≥ 35</text>
       <text x="468" y="246" fill="#94a3b8">watching</text>
       <text x="468" y="268" fill="#e2e8f0">With breakdown</text>
-      <rect x="468" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
-      <text x="480" y="307" font-size="12" fill="#cbd5e1">planned</text>
+      <rect x="468" y="290" width="80" height="24" rx="12" fill="#14532d"/>
+      <text x="480" y="307" font-size="12" fill="#bbf7d0">shipped</text>
 
       <line x1="627" y1="225" x2="653" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -60,8 +60,8 @@
       <text x="673" y="224" fill="#e2e8f0">Shows why now</text>
       <text x="673" y="246" fill="#e2e8f0">You approve,</text>
       <text x="673" y="268" fill="#e2e8f0">edit or skip</text>
-      <rect x="673" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
-      <text x="685" y="307" font-size="12" fill="#cbd5e1">planned</text>
+      <rect x="673" y="290" width="80" height="24" rx="12" fill="#14532d"/>
+      <text x="685" y="307" font-size="12" fill="#bbf7d0">shipped</text>
 
       <line x1="832" y1="225" x2="858" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -73,8 +73,8 @@
       <text x="878" y="224" fill="#e2e8f0">Warm-up, caps,</text>
       <text x="878" y="246" fill="#e2e8f0">business hours</text>
       <text x="878" y="268" fill="#e2e8f0">Do-not-contact</text>
-      <rect x="878" y="290" width="76" height="24" rx="12" fill="#1e293b"/>
-      <text x="890" y="307" font-size="12" fill="#cbd5e1">planned</text>
+      <rect x="878" y="290" width="92" height="24" rx="12" fill="#422006"/>
+      <text x="890" y="307" font-size="12" fill="#fde68a">in progress</text>
 
       <line x1="1037" y1="225" x2="1063" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 

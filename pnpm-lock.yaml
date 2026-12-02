@@ -20,6 +20,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@huntgtm/channels':
+        specifier: workspace:*
+        version: link:../../packages/channels
       '@huntgtm/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -33,6 +36,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/writer
 
+  packages/channels: {}
+
   packages/core:
     dependencies:
       yaml:
@@ -44,6 +49,9 @@ importers:
 
   packages/outreach:
     dependencies:
+      '@huntgtm/channels':
+        specifier: workspace:*
+        version: link:../channels
       '@huntgtm/core':
         specifier: workspace:*
         version: link:../core

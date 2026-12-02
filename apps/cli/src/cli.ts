@@ -21,7 +21,9 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { approveMessage, buildQueue, editMessage, listQueue, resolveMessageId, skipMessage } from "@huntgtm/outreach";
+import { addEmailSender, approveMessage, approveSequence, buildQueue, editMessage, listQueue, resolveMessageId, sendDue, skipMessage } from "@huntgtm/outreach";
+import { DryRunTransport, gmailFromEnv, type EmailTransport } from "@huntgtm/channels";
+import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
 
 /** Everything the CLI touches outside the workspace, injectable for tests. */
@@ -34,6 +36,8 @@ export type Deps = {
   fetchReddit?: (ws: Workspace) => Promise<SignalDraft[]>;
   /** Model for drafts. Default: local claude -p. null: template only. */
   llm?: Llm | null;
+  /** Real transports by provider, used only with --live. */
+  liveTransports?: () => Record<string, EmailTransport>;
   now?: Date;
 };
 
@@ -50,6 +54,11 @@ Usage:
   huntgtm queue approve <workspace> <id>
   huntgtm queue edit <workspace> <id> --body-file <file> [--subject "..."]
   huntgtm queue skip <workspace> <id> [--reason "..."]
+  huntgtm sender add <workspace> --email <address> --name "<from name>" [--provider gmail] [--daily 20] [--warmup]
+  huntgtm sender list <workspace>
+  huntgtm sequence list <workspace>
+  huntgtm sequence approve <workspace> <name>
+  huntgtm send run <workspace> [--live]      dry run unless --live
   huntgtm status <workspace>
 
 Workspaces live in ~/.huntgtm (or $HUNTGTM_HOME). Nothing here sends messages.`;
@@ -71,6 +80,12 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       "body-file": { type: "string" },
       subject: { type: "string" },
       reason: { type: "string" },
+      email: { type: "string" },
+      name: { type: "string" },
+      provider: { type: "string" },
+      daily: { type: "string" },
+      warmup: { type: "boolean" },
+      live: { type: "boolean" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
@@ -222,6 +237,76 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         return 0;
       }
       throw usage(`unknown queue action: ${sub}`);
+    }
+
+    if (cmd === "sender") {
+      const ws = open(rest[0], deps);
+      if (sub === "add") {
+        if (!values.email || !values.name) throw usage('sender add <workspace> --email <address> --name "<from name>"');
+        const daily = Number(values.daily ?? 20);
+        if (!(daily >= 1 && daily <= 200)) throw usage("--daily must be 1 to 200");
+        addEmailSender(ws.db, {
+          id: randomUUID(), label: values.name, address: values.email, provider: values.provider ?? "gmail",
+          timezone: ws.config.timezone, dailyLimit: daily,
+          warmupStartedOn: values.warmup ? (deps.now ?? new Date()).toISOString().slice(0, 10) : undefined,
+        });
+        out(`added inbox ${values.email} (${values.provider ?? "gmail"}, ${daily}/day${values.warmup ? ", warming up" : ""})`);
+        return 0;
+      }
+      if (sub === "list") {
+        const rows = ws.db.prepare("SELECT address, provider, daily_limit, status, warmup_started_on FROM senders ORDER BY created_at").all() as Record<string, string>[];
+        if (!rows.length) out(`no inboxes: huntgtm sender add ${ws.slug} --email you@example.com --name "You"`);
+        for (const r of rows) out(`${r.address}  ${r.provider}  ${r.daily_limit}/day  ${r.status}${r.warmup_started_on ? `  warm-up since ${r.warmup_started_on}` : ""}`);
+        return 0;
+      }
+      throw usage(`unknown sender action: ${sub}`);
+    }
+
+    if (cmd === "sequence") {
+      const ws = open(rest[0], deps);
+      if (sub === "list") {
+        const rows = ws.db.prepare("SELECT name, status, revision, approved_revision, steps FROM sequences ORDER BY created_at").all() as Record<string, string | number | null>[];
+        if (!rows.length) out("no sequences yet: huntgtm queue build creates the default one");
+        for (const r of rows) {
+          const ok = r.approved_revision === r.revision && r.status !== "draft";
+          out(`${r.name}  ${ok ? "approved" : "needs approval"}  steps: ${(JSON.parse(r.steps as string) as { kind: string; days?: number }[]).map((st) => (st.kind === "wait" ? `wait ${st.days}d` : st.kind)).join(" > ")}`);
+        }
+        return 0;
+      }
+      if (sub === "approve") {
+        const name = rest[1];
+        const row = name ? (ws.db.prepare("SELECT id FROM sequences WHERE name = ?").get(name) as { id: string } | undefined) : undefined;
+        if (!row) throw usage(`sequence approve <workspace> "<name>" (see huntgtm sequence list ${ws.slug})`);
+        approveSequence(ws.db, row.id);
+        out(`approved sequence "${name}"`);
+        return 0;
+      }
+      throw usage(`unknown sequence action: ${sub}`);
+    }
+
+    if (cmd === "send" && sub === "run") {
+      const ws = open(rest[0], deps);
+      const providers = (ws.db.prepare("SELECT DISTINCT provider FROM senders").all() as { provider: string }[]).map((r) => r.provider);
+      let transports: Record<string, EmailTransport>;
+      if (values.live) {
+        transports = (deps.liveTransports ?? (() => {
+          const t: Record<string, EmailTransport> = {};
+          const g = gmailFromEnv();
+          if (g) t.gmail = g;
+          return t;
+        }))();
+        if (!Object.keys(transports).length) throw usage("--live needs credentials: see docs/CREDENTIALS.md (Gmail)");
+        out("LIVE: messages will really be sent");
+      } else {
+        const dry = new DryRunTransport();
+        transports = Object.fromEntries(providers.map((p) => [p, dry]));
+        out("dry run: nothing leaves this machine (add --live to send for real)");
+      }
+      const results = await sendDue(ws.db, { transports, now: deps.now, language: ws.config.languages[0] === "de" ? "de" : "en" });
+      const n = (st: string) => results.filter((r) => r.status === st).length;
+      out(`${n("sent")} ${values.live ? "sent" : "would be sent"}, ${n("held")} held, ${n("skipped")} skipped, ${n("failed")} failed`);
+      for (const r of results) if (r.status !== "sent") out(`  ${r.messageId.slice(0, 8)} ${r.status}: ${"reason" in r ? r.reason : r.error}`);
+      return 0;
     }
 
     if (cmd === "status") {

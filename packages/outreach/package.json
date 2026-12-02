@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@huntgtm/core": "workspace:*", "@huntgtm/score": "workspace:*", "@huntgtm/writer": "workspace:*" }
+  "dependencies": { "@huntgtm/core": "workspace:*", "@huntgtm/score": "workspace:*", "@huntgtm/writer": "workspace:*", "@huntgtm/channels": "workspace:*" }
 }

@@ -100,6 +100,28 @@ describe("huntgtm cli", () => {
     expect(lines.at(-1)).toBe(`skipped ${id}`);
   });
 
+  it("sends approved mail in dry run only, after sequence approval", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    await main(["signals", "run", "me", "--only", "hiring"], deps);
+    const csv = join(home, "people.csv");
+    writeFileSync(csv, "Name,Email,Title,Company,Country\nMara Klein,mara@acme.example,Head of Growth,Acme GmbH,DE\n");
+    await main(["import", "me", csv, "--source", "t"], deps);
+    await main(["queue", "build", "me", "--no-llm"], deps);
+    const id = /\+ ([0-9a-f]{8})/.exec(lines.find((l) => l.includes("+ "))!)![1]!;
+    await main(["queue", "approve", "me", id], deps);
+    await main(["sender", "add", "me", "--email", "me@sender.example", "--name", "Me"], deps);
+    lines = [];
+    await main(["send", "run", "me"], deps);
+    expect(lines[0]).toBe("dry run: nothing leaves this machine (add --live to send for real)");
+    expect(lines[1]).toBe("0 would be sent, 1 held, 0 skipped, 0 failed");
+    await main(["sequence", "approve", "me", "default email"], deps);
+    lines = [];
+    await main(["send", "run", "me"], deps);
+    expect(lines[1]).toBe("1 would be sent, 0 held, 0 skipped, 0 failed");
+    expect(await main(["send", "run", "me", "--live"], { ...deps, liveTransports: () => ({}) })).toBe(2);
+    expect(errs.at(-1)).toContain("--live needs credentials");
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

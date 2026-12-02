@@ -15,7 +15,7 @@
 It runs on your laptop. Each market you sell into is a separate **workspace**: its own folder and SQLite file under `~/.huntgtm`, never inside this repo. One engine, many uses: a job search today (hiring managers are the buyers), an employer's pipeline tomorrow.
 
 > [!IMPORTANT]
-> **Early build.** Signals, scoring, import and the command line are shipped and tested. Sending, replies, the MCP server and the dashboard are planned and marked as such everywhere below. Nothing here sends a message yet. See [ROADMAP](docs/ROADMAP.md).
+> **Early build.** Signals, scoring, drafting, the review queue and email sending are shipped and tested. Sending runs as a dry run unless you pass `--live` with your own credentials. Replies, LinkedIn, the MCP server and the dashboard are planned and marked as such below. See [ROADMAP](docs/ROADMAP.md).
 
 ## Contents
 
@@ -84,7 +84,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
 | Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
-| Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
+| Email sending: dry run by default, Gmail API (mock-tested), inbox pool, warm-up, hours, caps, opt-out line | ✅ shipped, live sending needs your Gmail credentials | [`send.ts`](packages/outreach/src/send.ts), [`email.ts`](packages/channels/src/email.ts) |
+| Reply triage, follow-up drafts | 🛠 next (phase 2) | |
 | LinkedIn sending with warm-up and caps | 📋 phase 3 | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
 | CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
@@ -271,7 +272,16 @@ sequenceDiagram
 
 ## Sending safely
 
-Planned for phases 3 and 4. The limits are fixed in the spec now so the code is built to them. Full detail in [docs/SAFETY.md](docs/SAFETY.md).
+Email sending is shipped; LinkedIn is phase 3. Every send is a **dry run** unless you pass `--live`:
+
+```sh
+pnpm huntgtm sender add me --email you@yourdomain.example --name "Your Name" --daily 15 --warmup
+pnpm huntgtm sequence approve me "default email"
+pnpm huntgtm send run me            # dry run: shows what would go out and why the rest is held
+pnpm huntgtm send run me --live     # only with Gmail credentials, see docs/CREDENTIALS.md
+```
+
+The limits: Full detail in [docs/SAFETY.md](docs/SAFETY.md).
 
 | Rule | LinkedIn | Email |
 |---|---|---|
@@ -344,7 +354,8 @@ huntgtm/
 │   ├── signals/            job sources, hiring signal, market filter
 │   ├── score/              intent score, tiers, reasons
 │   ├── writer/             drafts via claude -p, rule checks, template fallback
-│   └── outreach/           sequences, review queue
+│   ├── outreach/           sequences, review queue, send gate
+│   └── channels/           email: MIME builder, dry run, Gmail API
 ├── scripts/smoke.mjs       runs the packages under plain Node in CI
 └── .github/workflows/ci.yml  typecheck, tests, smoke
 ```

@@ -47,7 +47,7 @@ gantt
 
 - [x] Writer: drafts about the signal, English and German, length limits, rule checks with retry, template fallback
 - [x] Review queue (CLI first): build, list, approve, edit, skip; edits re-checked; rule problems block approval
-- [ ] Email sending from one inbox, plain text
+- [x] Email sending: plain-text MIME with header-injection checks, dry run by default, Gmail API (mock-tested), sequence approval per revision, hours, caps, warm-up, inbox pool with stickiness, opt-out line, do-not-contact re-checked at send time
 - [ ] Reply triage: classify, freeze, draft an answer
 - Verify: send to a test inbox, seeded replies are classified correctly
 
@@ -62,7 +62,7 @@ gantt
 
 ## P4: scale email
 
-- [ ] Inbox pool with per-inbox caps and lead stickiness
+- [x] Inbox pool with per-inbox caps and lead stickiness (shipped early, in P2)
 - [ ] SPF, DKIM, DMARC checks; bounce and complaint handling; inbox health
 - [ ] One inbox across channels; approvals from Slack or Telegram; daily digest
 

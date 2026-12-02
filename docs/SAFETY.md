@@ -1,7 +1,9 @@
 # Sending safely
 
 > [!NOTE]
-> Sending is planned (phases 2 to 4). This page is the specification the sequencer is built and tested against. Until it ships, nothing in huntgtm sends anything.
+> **Email: shipped.** Every rule in the email table below is enforced in [`send.ts`](../packages/outreach/src/send.ts) and covered by tests, except DNS checks and inbox health (phase 4). Sending is a dry run unless you pass `--live` with credentials.
+>
+> **LinkedIn: planned (phase 3).** The LinkedIn table is the specification it will be built and tested against.
 
 ## The approval gate
 
@@ -50,10 +52,10 @@ LinkedIn does not allow automation in its user agreement, and accounts that look
 |---|---|
 | Format | Plain text, no open or click tracking, no images |
 | Opt-out | A short line in every first email; a reply like "not interested" or "unsubscribe" adds the address to do-not-contact |
-| Per-inbox caps | Set per sender; new inboxes start low and ramp |
-| Inbox pool | Leads stay with the inbox that first wrote to them |
-| DNS | SPF, DKIM and DMARC checked before an inbox may send |
-| Health | Bounces and spam complaints lower an inbox's health; below the threshold it pauses itself |
+| Per-inbox caps | Set per sender; with `--warmup`, new inboxes send 5, 8, 12, 16, then 20 a day (or their own lower limit) |
+| Inbox pool | Leads stay with the inbox that first wrote to them; new leads go to the inbox with the most room today |
+| DNS | SPF, DKIM and DMARC checked before an inbox may send (phase 4) |
+| Health | Bounces and spam complaints lower an inbox's health; below the threshold it pauses itself (phase 4) |
 | Hours | Same window as LinkedIn, in the sender's timezone |
 
 ## What gets logged

@@ -9,6 +9,8 @@ Everything that needs an account or key, how to get it, and what works without i
 | Jooble jobs | `HUNTGTM_JOOBLE_KEY` | Free | jooble.org/api/about | Source skipped |
 | Company job boards | `HUNTGTM_GREENHOUSE_TOKENS`, `HUNTGTM_ASHBY_BOARDS`, `HUNTGTM_PERSONIO_COMPANIES`, `HUNTGTM_RECRUITEE_COMPANIES`, `HUNTGTM_SMARTRECRUITERS_COMPANIES` | Free, no key | Board names from each company's careers URL ([SIGNALS](SIGNALS.md#job-sources)) | Those boards are not read |
 
+| Email sending from Gmail | `HUNTGTM_GMAIL_CLIENT_ID`, `HUNTGTM_GMAIL_CLIENT_SECRET`, `HUNTGTM_GMAIL_REFRESH_TOKEN` | Free | Google Cloud console: create an OAuth client (desktop app), enable the Gmail API, authorise the `gmail.send` scope once and keep the refresh token | `send run` stays a dry run; `--live` refuses to start |
+
 Sources that need nothing: Arbeitnow, Bundesagentur fuer Arbeit, EU-Startups and Tech.eu funding feeds.
 
 Rows are added here as each integration ships (email, LinkedIn, CRMs).

@@ -51,7 +51,7 @@ LinkedIn does not allow automation in its user agreement, and accounts that look
 | Rule | Value |
 |---|---|
 | Format | Plain text, no open or click tracking, no images |
-| Opt-out | A short line in every first email; a reply like "not interested" or "unsubscribe" adds the address to do-not-contact |
+| Opt-out | A short line in every email plus a List-Unsubscribe header. Turning an "unsubscribe" or "not interested" reply into a do-not-contact entry comes with reply triage (next) |
 | Per-inbox caps | Set per sender; with `--warmup`, new inboxes send 5, 8, 12, 16, then 20 a day (or their own lower limit) |
 | Inbox pool | Leads stay with the inbox that first wrote to them; new leads go to the inbox with the most room today |
 | DNS | SPF, DKIM and DMARC checked before an inbox may send (phase 4) |

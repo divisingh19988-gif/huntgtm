@@ -16,6 +16,9 @@ try {
     personas: [{ name: "Founders", titles: ["Founder"] }],
   });
   const ws = core.openWorkspace("smoke");
+  const writer = await import("../packages/writer/src/index.ts");
+  const t = writer.templateDraft({ channel: "email", step: "first", language: "de", person: { name: "Jana Berg" }, company: "Smoke GmbH", signal: { type: "hiring", summary: "Smoke GmbH sucht eine GTM Engineer", evidenceUrl: "x" }, offer: "GTM-Systeme", sender: { name: "S" } });
+  if (!t.body.includes("Smoke GmbH")) throw new Error("writer smoke failed");
   const cli = await import("../apps/cli/src/cli.ts");
   const out = [];
   if ((await cli.main(["list"], { out: (l) => out.push(l), err: () => {}, home })) !== 0 || out[0] !== "smoke") throw new Error(`cli smoke failed: ${out}`);

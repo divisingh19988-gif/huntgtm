@@ -82,7 +82,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | CSV and list import: Sales Navigator, Clay, Apollo, HubSpot exports | ✅ shipped | [`import.ts`](packages/core/src/import.ts) |
 | Post-engager signal (phase 3, needs LinkedIn) and inbound webhook signal (phase 5) | 📋 planned | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
-| Message writer and review queue | 📋 phase 2 | |
+| Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
+| Review queue | 🛠 next (phase 2) | |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
 | LinkedIn sending with warm-up and caps | 📋 phase 3 | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
@@ -333,7 +334,8 @@ huntgtm/
 ├── packages/
 │   ├── core/               workspaces, migrations, revisions, idempotency, suppression
 │   ├── signals/            job sources, hiring signal, market filter
-│   └── score/              intent score, tiers, reasons
+│   ├── score/              intent score, tiers, reasons
+│   └── writer/             drafts via claude -p, rule checks, template fallback
 ├── scripts/smoke.mjs       runs the packages under plain Node in CI
 └── .github/workflows/ci.yml  typecheck, tests, smoke
 ```
@@ -346,6 +348,7 @@ huntgtm/
 | [SCHEMA](docs/SCHEMA.md) | Every table and the rules the database enforces |
 | [SIGNALS](docs/SIGNALS.md) | Each source, its config, and how to add one |
 | [SCORING](docs/SCORING.md) | How intent scores, tiers and reasons are computed |
+| [WRITER](docs/WRITER.md) | How drafts are written, checked and retried |
 | [SAFETY](docs/SAFETY.md) | Sending limits, warm-up, back-off, kill switch |
 | [COMPLIANCE](docs/COMPLIANCE.md) | GDPR and German UWG notes for outreach from the EU |
 | [COMPARISON](docs/COMPARISON.md) | Feature-by-feature comparison with PumpGTM, with sources |

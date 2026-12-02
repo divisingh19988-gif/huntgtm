@@ -202,6 +202,9 @@ A lead is one person enrolled in one sequence. stage is cumulative.
 | `revision` | INTEGER | no | `1` |  |
 | `created_at` | TEXT | no | now |  |
 | `updated_at` | TEXT | no | now |  |
+| `intent_score` | INTEGER | yes |  |  |
+| `intent_tier` | TEXT | yes |  | one of hot,warm,watching |
+| `score_reasons` | TEXT | yes |  |  |
 
 - Unique: `(person_id, sequence_id)`
 - Index `leads_due`: `(next_action_at) WHERE frozen = 0`
@@ -237,6 +240,9 @@ Every outbound draft and send. Nothing leaves without status = approved first.
 | `error` | TEXT | yes |  |  |
 | `revision` | INTEGER | no | `1` |  |
 | `created_at` | TEXT | no | now |  |
+| `writer` | TEXT | yes |  |  |
+| `lint_issues` | TEXT | yes |  |  |
+| `skip_reason` | TEXT | yes |  |  |
 
 - Index `messages_status`: `(status)`
 

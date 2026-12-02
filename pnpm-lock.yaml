@@ -23,9 +23,15 @@ importers:
       '@huntgtm/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@huntgtm/outreach':
+        specifier: workspace:*
+        version: link:../../packages/outreach
       '@huntgtm/signals':
         specifier: workspace:*
         version: link:../../packages/signals
+      '@huntgtm/writer':
+        specifier: workspace:*
+        version: link:../../packages/writer
 
   packages/core:
     dependencies:
@@ -35,6 +41,18 @@ importers:
       zod:
         specifier: ^4.4.3
         version: 4.6.7
+
+  packages/outreach:
+    dependencies:
+      '@huntgtm/core':
+        specifier: workspace:*
+        version: link:../core
+      '@huntgtm/score':
+        specifier: workspace:*
+        version: link:../score
+      '@huntgtm/writer':
+        specifier: workspace:*
+        version: link:../writer
 
   packages/score:
     dependencies:

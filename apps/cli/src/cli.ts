@@ -21,6 +21,8 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
+import { approveMessage, buildQueue, editMessage, listQueue, resolveMessageId, skipMessage } from "@huntgtm/outreach";
+import { claudeCli, type Llm } from "@huntgtm/writer";
 
 /** Everything the CLI touches outside the workspace, injectable for tests. */
 export type Deps = {
@@ -30,6 +32,8 @@ export type Deps = {
   fetchJobs?: (roles: string[], locations: string[]) => Promise<RawJob[]>;
   fetchFunding?: () => Promise<FeedItem[]>;
   fetchReddit?: (ws: Workspace) => Promise<SignalDraft[]>;
+  /** Model for drafts. Default: local claude -p. null: template only. */
+  llm?: Llm | null;
   now?: Date;
 };
 
@@ -41,6 +45,11 @@ Usage:
   huntgtm signals run <workspace> [--only hiring,funding,reddit]
   huntgtm signals list <workspace> [--type hiring] [--limit 20]
   huntgtm import <workspace> <file.csv> --source "<list name>" [--signal 0.4]
+  huntgtm queue build <workspace> [--limit 10] [--tier warm] [--no-llm]
+  huntgtm queue list <workspace>
+  huntgtm queue approve <workspace> <id>
+  huntgtm queue edit <workspace> <id> --body-file <file> [--subject "..."]
+  huntgtm queue skip <workspace> <id> [--reason "..."]
   huntgtm status <workspace>
 
 Workspaces live in ~/.huntgtm (or $HUNTGTM_HOME). Nothing here sends messages.`;
@@ -57,6 +66,11 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       source: { type: "string" },
       signal: { type: "string" },
       help: { type: "boolean", short: "h" },
+      tier: { type: "string" },
+      "no-llm": { type: "boolean" },
+      "body-file": { type: "string" },
+      subject: { type: "string" },
+      reason: { type: "string" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
@@ -159,6 +173,55 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       for (const s of r.skipped.slice(0, 20)) out(`  row ${s.row}: ${s.reason}`);
       if (r.skipped.length > 20) out(`  ... and ${r.skipped.length - 20} more`);
       return 0;
+    }
+
+    if (cmd === "queue") {
+      const ws = open(rest[0], deps);
+      if (sub === "build") {
+        const tier = (values.tier ?? "warm") as "hot" | "warm" | "watching";
+        if (!["hot", "warm", "watching"].includes(tier)) throw usage("--tier must be hot, warm or watching");
+        const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
+        const r = await buildQueue(ws.db, ws.config, { llm, limit: Number(values.limit ?? 10) || 10, minTier: tier, now: deps.now });
+        out(`considered ${r.considered} people with a company signal, queued ${r.queued.length}`);
+        for (const q of r.queued) out(`  + ${q.messageId.slice(0, 8)}  ${q.tier.padEnd(5)} ${String(q.score).padStart(3)}  ${q.person}, ${q.company}  (${q.writer})`);
+        const counts = new Map<string, number>();
+        for (const s of r.skipped) counts.set(s.reason.replace(/ \(\d+\)$/, ""), (counts.get(s.reason.replace(/ \(\d+\)$/, "")) ?? 0) + 1);
+        for (const [reason, n] of counts) out(`  - skipped ${n}: ${reason}`);
+        return 0;
+      }
+      if (sub === "list") {
+        const items = listQueue(ws.db);
+        if (!items.length) out("queue is empty: huntgtm queue build " + ws.slug);
+        for (const i of items) {
+          out(`\n[${i.id.slice(0, 8)}] ${i.tier ?? "?"} ${i.score ?? "?"}  ${i.person}${i.title ? `, ${i.title}` : ""} at ${i.company}  <${i.email ?? "no email"}>`);
+          out(`  why now: ${i.whyNow}`);
+          for (const r of i.reasons.slice(0, 3)) out(`  - ${r}`);
+          if (i.subject) out(`  subject: ${i.subject}`);
+          out(i.body.split("\n").map((l) => `  | ${l}`).join("\n"));
+          if (i.issues.length) out(`  ! ${i.issues.map((x) => `${x.rule}: ${x.detail}`).join("; ")}`);
+        }
+        return 0;
+      }
+      const target = rest[1];
+      if (!target) throw usage(`queue ${sub ?? "<action>"} <workspace> <id>`);
+      const id = resolveMessageId(ws.db, target);
+      if (sub === "approve") {
+        approveMessage(ws.db, id, undefined, deps.now);
+        out(`approved ${id.slice(0, 8)}. It will only be sent once sending is set up for this workspace.`);
+        return 0;
+      }
+      if (sub === "edit") {
+        if (!values["body-file"] || !existsSync(values["body-file"])) throw usage("queue edit <workspace> <id> --body-file <file>");
+        const r = editMessage(ws.db, id, { body: readFileSync(values["body-file"], "utf8").trim(), subject: values.subject });
+        out(r.issues.length ? `saved, but fix before approving: ${r.issues.map((i) => i.detail).join("; ")}` : `saved ${id.slice(0, 8)}, ready to approve`);
+        return 0;
+      }
+      if (sub === "skip") {
+        skipMessage(ws.db, id, values.reason ?? "skipped");
+        out(`skipped ${id.slice(0, 8)}`);
+        return 0;
+      }
+      throw usage(`unknown queue action: ${sub}`);
     }
 
     if (cmd === "status") {

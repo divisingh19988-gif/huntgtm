@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "bin": { "huntgtm": "./src/cli.ts" },
-  "dependencies": { "@huntgtm/core": "workspace:*", "@huntgtm/signals": "workspace:*" }
+  "dependencies": { "@huntgtm/core": "workspace:*", "@huntgtm/signals": "workspace:*", "@huntgtm/outreach": "workspace:*", "@huntgtm/writer": "workspace:*" }
 }

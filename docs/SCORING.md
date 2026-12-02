@@ -23,7 +23,10 @@ score = round(100 × (0.35 persona + 0.30 signal + 0.15 recency + 0.20 market))
 | warm | 35 to 64 | Worth a message when there is capacity |
 | watching | below 35 | Keep collecting signals |
 
-Someone with **no signal is never hot**, however well they fit: their score is capped at 64.
+Two caps keep the queue honest:
+
+- **No signal, never hot.** However well someone fits, without a signal their score stops at 64.
+- **No persona match, never above watching.** However strong the company's signal, someone whose title matches no persona stops at 34. Found in testing: an office manager at a company hiring a finance lead scored warm on signal and market alone.
 
 ## Reasons
 

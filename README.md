@@ -83,7 +83,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Post-engager signal (phase 3, needs LinkedIn) and inbound webhook signal (phase 5) | 📋 planned | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
-| Review queue | 🛠 next (phase 2) | |
+| Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
 | LinkedIn sending with warm-up and caps | 📋 phase 3 | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
@@ -230,7 +230,15 @@ A source that is not configured returns nothing and logs one line. A source that
 
 <p align="center"><img src="assets/review-card.svg" alt="Design illustration of the planned review card: the signal and its evidence link on the left, the score breakdown, and the draft with approve, edit and skip on the right" width="100%"></p>
 
-<sub>Design illustration of the planned phase 2 queue, not a screenshot.</sub>
+<sub>Design illustration. The queue itself is shipped in the command line (below); the visual dashboard is phase 6.</sub>
+
+```sh
+pnpm huntgtm queue build me --limit 10      # score, pick the best, write drafts (claude -p)
+pnpm huntgtm queue list me                  # read each draft with its why-now and reasons
+pnpm huntgtm queue approve me 3f9c2a1b
+pnpm huntgtm queue edit me 7d01e5aa --body-file draft.txt
+pnpm huntgtm queue skip me 0b44c9e2 --reason "not now"
+```
 
 One sitting a day, about 20 minutes. Each card shows the person, the signal with its link, the score breakdown, and the draft written about that signal. You approve, edit or skip. Approved messages go to the send queue; nothing else does.
 
@@ -335,7 +343,8 @@ huntgtm/
 │   ├── core/               workspaces, migrations, revisions, idempotency, suppression
 │   ├── signals/            job sources, hiring signal, market filter
 │   ├── score/              intent score, tiers, reasons
-│   └── writer/             drafts via claude -p, rule checks, template fallback
+│   ├── writer/             drafts via claude -p, rule checks, template fallback
+│   └── outreach/           sequences, review queue
 ├── scripts/smoke.mjs       runs the packages under plain Node in CI
 └── .github/workflows/ci.yml  typecheck, tests, smoke
 ```

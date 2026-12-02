@@ -102,7 +102,10 @@ export function scoreCandidate(input: ScoreInput, config: WorkspaceConfig): Scor
     breakdown.recency * WEIGHTS.recency +
     breakdown.market * WEIGHTS.market;
   // A person with no signal can never be hot, however good the fit.
-  const score = Math.round(100 * (sorted.length ? raw : Math.min(raw, (TIERS.hot - 1) / 100)));
+  // A person matching no persona can never be above watching, however strong the signal.
+  let capped = sorted.length ? raw : Math.min(raw, (TIERS.hot - 1) / 100);
+  if (fit === 0) capped = Math.min(capped, (TIERS.warm - 1) / 100);
+  const score = Math.round(100 * capped);
   return { score, tier: tierOf(score), breakdown, persona, reasons };
 }
 

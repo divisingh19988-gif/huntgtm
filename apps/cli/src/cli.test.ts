@@ -77,6 +77,29 @@ describe("huntgtm cli", () => {
     expect(lines).toContain("  row 3: no email or LinkedIn URL");
   });
 
+  it("builds and works the review queue", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    await main(["signals", "run", "me", "--only", "hiring"], deps);
+    const csv = join(home, "people.csv");
+    writeFileSync(csv, "Name,Email,Title,Company,Country\nMara Klein,mara@acme.example,Head of Growth,Acme GmbH,DE\n");
+    await main(["import", "me", csv, "--source", "t"], deps);
+    lines = [];
+    expect(await main(["queue", "build", "me", "--no-llm"], deps)).toBe(0);
+    expect(lines[0]).toBe("considered 1 people with a company signal, queued 1");
+    const id = /\+ ([0-9a-f]{8})/.exec(lines[1]!)![1]!;
+    lines = [];
+    await main(["queue", "list", "me"], deps);
+    expect(lines.join("\n")).toContain("why now: Acme GmbH is hiring: Founding GTM Engineer");
+    const body = join(home, "body.txt");
+    writeFileSync(body, "Hi Mara, quick call? Sam");
+    await main(["queue", "edit", "me", id, "--body-file", body], deps);
+    expect(lines.at(-1)).toMatch(/^saved, but fix before approving/);
+    expect(await main(["queue", "approve", "me", id], deps)).toBe(2);
+    expect(errs.at(-1)).toContain("still breaks writing rules");
+    expect(await main(["queue", "skip", "me", id, "--reason", "test"], deps)).toBe(0);
+    expect(lines.at(-1)).toBe(`skipped ${id}`);
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

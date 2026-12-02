@@ -78,6 +78,12 @@ describe("scoreCandidate", () => {
     expect(r.reasons).toContain("No signal yet");
   });
 
+  it("never rates someone above watching without a persona match", () => {
+    const r = scoreCandidate({ person: { title: "Office Manager" }, account: { name: "A", country: "DE" }, signals: [hiring(1, 0)], now: NOW }, sales);
+    expect(r.tier).toBe("watching");
+    expect(r.score).toBe(34);
+  });
+
   it("zeroes market for recruitment agencies unless the workspace targets recruiters", () => {
     const agency = { name: "Hays Professional Solutions GmbH", country: "DE" };
     const s = scoreCandidate({ person: { title: "CFO" }, account: agency, signals: [hiring(0.9, 1)], now: NOW }, sales);

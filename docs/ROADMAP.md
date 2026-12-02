@@ -46,7 +46,7 @@ gantt
 ## P2: first outreach
 
 - [x] Writer: drafts about the signal, English and German, length limits, rule checks with retry, template fallback
-- [ ] Review queue (CLI first): approve, edit, skip
+- [x] Review queue (CLI first): build, list, approve, edit, skip; edits re-checked; rule problems block approval
 - [ ] Email sending from one inbox, plain text
 - [ ] Reply triage: classify, freeze, draft an answer
 - Verify: send to a test inbox, seeded replies are classified correctly

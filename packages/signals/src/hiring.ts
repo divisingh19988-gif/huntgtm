@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { suppressedReason, tx, type Db } from "@huntgtm/core";
 import type { RawJob } from "./jobs/types.ts";
+import { inferCountry, inMarket } from "./geo.ts";
 
 /** A signal ready to store: who, why now, and the proof. */
 export type SignalDraft = {
@@ -12,7 +13,11 @@ export type SignalDraft = {
   excerpt: string;
   strength: number;
   observedAt: string;
-  payload: { role: string; postings: { title: string; url: string; postedAt: string; location: string }[] };
+  payload: {
+    role: string;
+    country: string;
+    postings: { title: string; url: string; postedAt: string; location: string; country: string }[];
+  };
 };
 
 export type HiringOptions = {
@@ -22,6 +27,8 @@ export type HiringOptions = {
   maxAgeDays?: number;
   now?: Date;
   maxEvidence?: number;
+  /** ISO country codes. Postings in other known countries are dropped; unknown ones are kept. */
+  countries?: string[];
 };
 
 const DAY = 86_400_000;
@@ -51,6 +58,7 @@ export function hiringSignals(jobs: RawJob[], opts: HiringOptions): SignalDraft[
   const byCompany = new Map<string, { company: string; role: string; jobs: RawJob[] }>();
   for (const job of jobs) {
     if (!job.company.trim() || !job.url) continue;
+    if (!inMarket(job, opts.countries ?? [])) continue;
     const role = matchRole(job.title, opts.rolePhrases);
     if (!role) continue;
     const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;
@@ -82,7 +90,10 @@ export function hiringSignals(jobs: RawJob[], opts: HiringOptions): SignalDraft[
       observedAt: Number.isNaN(newestAt) ? new Date(now).toISOString() : new Date(newestAt).toISOString(),
       payload: {
         role: g.role,
-        postings: evidence.map((j) => ({ title: j.title, url: j.url, postedAt: j.postedAt, location: j.location })),
+        country: inferCountry(newest),
+        postings: evidence.map((j) => ({
+          title: j.title, url: j.url, postedAt: j.postedAt, location: j.location, country: inferCountry(j),
+        })),
       },
     });
   }

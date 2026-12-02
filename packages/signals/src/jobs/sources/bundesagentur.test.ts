@@ -1,143 +1,69 @@
-import { describe, it, expect } from "vitest";
-import { mapStellenangebotToRawJob } from "./bundesagentur.ts";
+import { describe, expect, it } from "vitest";
+import { buildUrl, mapV6Item, parseV6Response } from "./bundesagentur.ts";
 
-// Inline fixture shaped exactly like the real Bundesagentur API response.
-const fixture = {
-  stellenangebote: [
-    {
-      titel: "Softwareentwickler Java",
-      arbeitgeber: "Tech GmbH",
-      arbeitsort: {
-        ort: "Berlin",
-        land: "Deutschland",
-        plz: "10115",
-      },
-      refnr: "10000-1234567890-S",
-      beruf: "Softwareentwickler/in",
-      aktuelleVeroeffentlichungsdatum: "2024-03-01T08:00:00.000Z",
-      eintrittsdatum: "2024-04-01",
-    },
-    {
-      titel: "Data Scientist",
-      arbeitgeber: "Analytics AG",
-      arbeitsort: {
-        ort: "Muenchen",
-        land: "Bayern",
-      },
-      refnr: "10000-9876543210-S",
-      beruf: "Datenwissenschaftler/in",
-      aktuelleVeroeffentlichungsdatum: "",
-      eintrittsdatum: "2024-05-01",
-    },
-    {
-      titel: "Projektmanager",
-      arbeitgeber: "Consulting KG",
-      arbeitsort: {
-        ort: "Hamburg",
-        land: "",
-        plz: "20095",
-      },
-      refnr: "10000-1111111111-S",
-      beruf: "Projektmanager/in",
-      aktuelleVeroeffentlichungsdatum: "2024-02-15T10:30:00.000Z",
-      eintrittsdatum: "2024-03-15",
-    },
-  ],
+// Shape copied from a live v6 response (2026-12-02), values invented.
+const item = {
+  stellenangebotsart: "ARBEIT",
+  stellenangebotsTitel: "Growth Marketing Manager (m/w/d)",
+  arbeitszeitVollzeit: true,
+  stellenlokationen: [{ adresse: { ort: "Berlin", plz: "10247", region: "BERLIN", land: "DEUTSCHLAND" } }],
+  veroeffentlichungszeitraum: { von: "2026-11-30" },
+  aenderungsdatum: "2026-11-30T11:39:53.701",
+  hauptberuf: "Marketingmanager/in",
+  firma: "Example GmbH",
+  referenznummer: "10000-1183594887-S",
 };
 
-describe("mapStellenangebotToRawJob", () => {
-  it("maps title and company correctly", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.title).toBe("Softwareentwickler Java");
-    expect(result.company).toBe("Tech GmbH");
+describe("bundesagentur v6", () => {
+  it("maps a v6 item", () => {
+    expect(mapV6Item(item)).toEqual({
+      title: "Growth Marketing Manager (m/w/d)",
+      company: "Example GmbH",
+      location: "Berlin",
+      country: "DE",
+      url: "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-1183594887-S",
+      applyUrl: "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-1183594887-S",
+      description: "Marketingmanager/in",
+      employmentType: "full-time",
+      source: "bundesagentur",
+      postedAt: "2026-11-30",
+      salaryMin: null,
+      salaryMax: null,
+      currency: "",
+      lang: "de",
+    });
   });
 
-  it("maps location from arbeitsort.ort", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.location).toBe("Berlin");
+  it("drops self-employment and training offers", () => {
+    expect(mapV6Item({ ...item, stellenangebotsart: "SELBSTAENDIGKEIT" })).toBeNull();
+    expect(mapV6Item({ ...item, stellenangebotsart: "AUSBILDUNG" })).toBeNull();
   });
 
-  it("maps country from arbeitsort.land", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.country).toBe("Deutschland");
+  it("drops items missing title, company or reference", () => {
+    expect(mapV6Item({ ...item, firma: "" })).toBeNull();
+    expect(mapV6Item({ ...item, stellenangebotsTitel: undefined })).toBeNull();
+    expect(mapV6Item({ ...item, referenznummer: " " })).toBeNull();
   });
 
-  it("falls back to DE when arbeitsort.land is empty", () => {
-    const item = fixture.stellenangebote[2]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.country).toBe("DE");
+  it("maps other countries and missing locations", () => {
+    expect(mapV6Item({ ...item, stellenlokationen: [{ adresse: { ort: "Wien", land: "OESTERREICH" } }] })?.country).toBe("AT");
+    const noLoc = mapV6Item({ ...item, stellenlokationen: [] });
+    expect(noLoc?.location).toBe("");
+    expect(noLoc?.country).toBe("DE");
+    expect(mapV6Item({ ...item, arbeitszeitVollzeit: false })?.employmentType).toBe("part-time");
   });
 
-  it("builds url and applyUrl from refnr", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    const expected =
-      "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-1234567890-S";
-    expect(result.url).toBe(expected);
-    expect(result.applyUrl).toBe(expected);
+  it("parses a response and ignores bad shapes", () => {
+    expect(parseV6Response({ ergebnisliste: [item, null, 3, { ...item, firma: "" }] })).toHaveLength(1);
+    expect(parseV6Response({ stellenangebote: [item] })).toEqual([]);
+    expect(parseV6Response(null)).toEqual([]);
   });
 
-  it("maps postedAt from aktuelleVeroeffentlichungsdatum", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.postedAt).toBe("2024-03-01T08:00:00.000Z");
-  });
-
-  it("sets postedAt to empty string when aktuelleVeroeffentlichungsdatum is empty", () => {
-    const item = fixture.stellenangebote[1]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.postedAt).toBe("");
-  });
-
-  it("sets salary fields to null", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.salaryMin).toBeNull();
-    expect(result.salaryMax).toBeNull();
-  });
-
-  it("sets currency to empty string", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.currency).toBe("");
-  });
-
-  it("sets employmentType to empty string", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.employmentType).toBe("");
-  });
-
-  it("sets description to empty string", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.description).toBe("");
-  });
-
-  it("sets source to bundesagentur", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.source).toBe("bundesagentur");
-  });
-
-  it("sets lang to de", () => {
-    const item = fixture.stellenangebote[0]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.lang).toBe("de");
-  });
-
-  it("maps second item (no plz, non-empty land)", () => {
-    const item = fixture.stellenangebote[1]!;
-    const result = mapStellenangebotToRawJob(item);
-    expect(result.title).toBe("Data Scientist");
-    expect(result.company).toBe("Analytics AG");
-    expect(result.location).toBe("Muenchen");
-    expect(result.country).toBe("Bayern");
-    expect(result.url).toBe(
-      "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-9876543210-S"
-    );
+  it("builds a v6 URL restricted to employment offers", () => {
+    const u = new URL(buildUrl({ roles: ["growth marketing"], locations: ["Berlin"], remote: false }));
+    expect(u.pathname).toBe("/jobboerse/jobsuche-service/pc/v6/jobs");
+    expect(u.searchParams.get("was")).toBe("growth marketing");
+    expect(u.searchParams.get("wo")).toBe("Berlin");
+    expect(u.searchParams.get("angebotsart")).toBe("1");
   });
 });

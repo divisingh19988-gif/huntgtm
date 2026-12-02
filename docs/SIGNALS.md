@@ -26,6 +26,7 @@ type SignalDraft = {
 | `maxAgeDays` | 30 | Postings older than this are dropped; undated ones are kept at lower strength |
 | `maxEvidence` | 5 | Postings kept per company, newest first |
 | `now` | current time | For tests and backfills |
+| `countries` | all | ISO codes. Postings in other known countries are dropped; unknown country is kept |
 
 Matching normalises case and accents and splits on anything that is not a letter or digit, so "Senior GTM-Engineer (m/w/d)" contains `gtm` and `engineer`. "Programmatic Engineer" does not match `gtm engineer`, because `gtm` must be a whole word.
 
@@ -69,7 +70,7 @@ interface JobSource {
 | `recruitee` | `<company>.recruitee.com/api/offers` | none | `HUNTGTM_RECRUITEE_COMPANIES` |
 | `smartrecruiters` | `api.smartrecruiters.com/v1/companies/<id>/postings` | none | `HUNTGTM_SMARTRECRUITERS_COMPANIES` |
 | `arbeitnow` | `arbeitnow.com/api/job-board-api` | none | works without config |
-| `bundesagentur` | `rest.arbeitsagentur.de/jobboerse/jobsuche-service` | shared public API key (built in) | ⚠️ currently returns HTTP 403, fix in phase 1 |
+| `bundesagentur` | `rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs` | shared public API key (built in) | works without config; employment offers only, one request per role (max 5) |
 | `adzuna` | `api.adzuna.com/v1/api/jobs/de/search` | free key | `HUNTGTM_ADZUNA_ID`, `HUNTGTM_ADZUNA_KEY` |
 | `jooble` | `jooble.org/api/<key>` | free key | `HUNTGTM_JOOBLE_KEY` |
 

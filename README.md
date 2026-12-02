@@ -75,6 +75,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Do-not-contact by email, LinkedIn, domain, company | ✅ shipped | [`suppression.ts`](packages/core/src/suppression.ts) |
 | Job board and ATS adapters (9) | ✅ shipped | [`packages/signals/src/jobs`](packages/signals/src/jobs) |
 | Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
+| Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
 | Funding, Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
 | Intent scoring with hot / warm / watching tiers | 🛠 next (phase 1) | |
 | Message writer and review queue | 📋 phase 2 | |
@@ -110,10 +111,10 @@ console.log(storeSignals(ws.db, signals));          // { inserted, duplicate, su
 console.log(signals.slice(0, 5).map((s) => `${s.strength}  ${s.summary}  ${s.evidenceUrl}`));
 ```
 
-With no configuration this pulls from Arbeitnow only. A test run on 2 December 2026 stored 24 signals, each with a working evidence link. Add board tokens and keys (see [Signals](#signals)) for more coverage; narrow phrases like `gtm engineer` need those, because one free board rarely has them.
+With no configuration this pulls from Arbeitnow and the Bundesagentur fuer Arbeit. Pass `countries: ["DE"]` to `hiringSignals` to keep your market only. Add board tokens and keys (see [Signals](#signals)) for more coverage; narrow phrases like `gtm engineer` need those, because one free board rarely has them.
 
-> [!WARNING]
-> **Known issues.** The Bundesagentur fuer Arbeit source currently gets HTTP 403 from the API and returns nothing. There is no market filter yet, so results can include companies outside your countries. Both are phase 1 fixes. The workspace lands in `~/.huntgtm/workspaces/demo`; set `HUNTGTM_HOME` to put it elsewhere.
+> [!NOTE]
+> **Known limits.** Country is inferred from the location text and URL; postings whose country cannot be inferred are kept rather than dropped. Recruitment agencies posting on behalf of clients are not filtered yet (scoring, phase 1).
 
 ## Core concepts
 
@@ -160,6 +161,7 @@ A company posting a role that matches your phrases. The rules:
 3. Postings are grouped per company; up to 5 are kept as evidence, newest first.
 4. Strength = 0.4 base + 0.1 per extra matching posting (max +0.3) + up to 0.3 for freshness.
 5. Companies on the do-not-contact list are never stored. Re-runs never create duplicates.
+6. With `countries`, postings in other known countries are dropped. Country comes from the source, else from city or country names in the location, else from the URL's country domain.
 
 ### Job sources
 
@@ -171,7 +173,7 @@ A company posting a role that matches your phrases. The rules:
 | Recruitee | Company boards | Company slugs | `HUNTGTM_RECRUITEE_COMPANIES=acme,beta` |
 | SmartRecruiters | Company boards | Company ids | `HUNTGTM_SMARTRECRUITERS_COMPANIES=acme,beta` |
 | Arbeitnow | DE tech jobs | Nothing | |
-| Bundesagentur fuer Arbeit | All of Germany (public API) | Nothing | ⚠️ currently HTTP 403, fix in phase 1 |
+| Bundesagentur fuer Arbeit | All of Germany (public API v6), employment offers only | Nothing | |
 | Adzuna | DE aggregator | Free API key | `HUNTGTM_ADZUNA_ID`, `HUNTGTM_ADZUNA_KEY` |
 | Jooble | Aggregator | Free API key | `HUNTGTM_JOOBLE_KEY` |
 

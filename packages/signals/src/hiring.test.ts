@@ -88,6 +88,22 @@ describe("hiringSignals", () => {
   });
 });
 
+describe("hiringSignals market filter", () => {
+  it("drops postings in other known countries, keeps unknown ones", () => {
+    const out = hiringSignals(
+      [
+        job({ company: "Berlin Co", country: "", location: "Berlin", url: "https://jobs.example/b" }),
+        job({ company: "London Co", country: "", location: "London", url: "https://jobs.example/l" }),
+        job({ company: "Remote Co", country: "", location: "Remote", url: "https://jobs.example/r" }),
+      ],
+      { rolePhrases: ["gtm engineer"], now: NOW, countries: ["DE"] },
+    );
+    expect(out.map((s) => s.company).sort()).toEqual(["Berlin Co", "Remote Co"]);
+    expect(out.find((s) => s.company === "Berlin Co")!.payload.country).toBe("DE");
+    expect(out.find((s) => s.company === "Remote Co")!.payload.country).toBe("");
+  });
+});
+
 describe("storeSignals", () => {
   it("creates one account per company, dedups re-runs, skips suppressed companies", () => {
     const db = openDb(":memory:");

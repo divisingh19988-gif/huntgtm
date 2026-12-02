@@ -1,0 +1,8 @@
+node_modules/
+_lift/
+.env
+.env.*
+*.db
+*.db-*
+workspaces/
+.DS_Store

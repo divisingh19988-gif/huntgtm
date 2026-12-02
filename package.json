@@ -1,0 +1,22 @@
+{
+  "name": "huntgtm",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Open, local-first, signal-led GTM engine. Find buyers with a reason to talk now, reach them on email and LinkedIn from your own accounts, triage replies.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "packageManager": "pnpm@11.1.2",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "smoke": "node --disable-warning=ExperimentalWarning scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
+}

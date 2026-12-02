@@ -21,3 +21,9 @@ exclusions:
 languages: [en, de]
 timezone: Europe/Berlin
 packs: [b2b-sales]
+signals:
+  # A company hiring for the problem you solve is the reason to write to them.
+  hiringRoles: [head of finance, financial controller, accounting manager, cfo]
+  competitors: [ExampleCloseTool]
+  redditPhrases: [month end close, close the books faster]
+  subreddits: [accounting, FinancialCareers]

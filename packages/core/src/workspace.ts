@@ -45,6 +45,16 @@ export const WorkspaceConfigSchema = z.object({
   sender: z
     .object({ name: z.string(), signature: z.string().default("") })
     .optional(),
+  signals: z
+    .object({
+      /** Job titles whose postings count as a hiring signal, e.g. ["gtm engineer", "head of growth"]. */
+      hiringRoles: z.array(z.string()).default([]),
+      competitors: z.array(z.string()).default([]),
+      redditPhrases: z.array(z.string()).default([]),
+      subreddits: z.array(z.string()).default([]),
+      maxAgeDays: z.number().int().positive().default(30),
+    })
+    .default({ hiringRoles: [], competitors: [], redditPhrases: [], subreddits: [], maxAgeDays: 30 }),
   careerOps: z
     .object({ enabled: z.boolean().default(false), dir: z.string().optional() })
     .default({ enabled: false }),

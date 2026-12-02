@@ -104,6 +104,20 @@ describe("hiringSignals market filter", () => {
   });
 });
 
+describe("hiringSignals keyword exclusions", () => {
+  it("drops titles containing an excluded keyword", () => {
+    const out = hiringSignals(
+      [
+        job({ title: "Praktikum Marketing & Growth (m/w/d)", company: "Kluuu", url: "https://jobs.example/k" }),
+        job({ title: "Werkstudent:in - Growth Marketing", company: "Nu", url: "https://jobs.example/n" }),
+        job({ title: "Head of Growth", company: "Real Co", url: "https://jobs.example/r" }),
+      ],
+      { rolePhrases: ["growth"], now: NOW, excludeKeywords: ["Werkstudent", "praktikum", " "] },
+    );
+    expect(out.map((s) => s.company)).toEqual(["Real Co"]);
+  });
+});
+
 describe("storeSignals", () => {
   it("creates one account per company, dedups re-runs, skips suppressed companies", () => {
     const db = openDb(":memory:");

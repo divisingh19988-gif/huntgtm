@@ -1,0 +1,88 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { FeedItem, RawJob } from "@huntgtm/signals";
+import { main, type Deps } from "./cli.ts";
+
+const EXAMPLE = fileURLToPath(new URL("../../../examples/workspaces/job-hunt.yml", import.meta.url));
+const NOW = new Date("2026-12-02T12:00:00Z");
+
+const job = (o: Partial<RawJob>): RawJob => ({
+  title: "Founding GTM Engineer", company: "Acme GmbH", location: "Berlin", country: "", url: "https://jobs.example/acme/1",
+  applyUrl: "", description: "", employmentType: "", source: "test", postedAt: "2026-11-30T00:00:00Z",
+  salaryMin: null, salaryMax: null, currency: "", lang: "", ...o,
+});
+const item: FeedItem = { title: "Berlin-based Beta raises €5M Seed", link: "https://news.example/beta", pubDate: "Mon, 01 Dec 2026 09:00:00 +0000", description: "", feed: "t" };
+
+describe("huntgtm cli", () => {
+  let home: string;
+  let lines: string[];
+  let errs: string[];
+  let deps: Deps;
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), "huntgtm-cli-"));
+    lines = [];
+    errs = [];
+    deps = {
+      home,
+      now: NOW,
+      out: (l) => lines.push(l),
+      err: (l) => errs.push(l),
+      fetchJobs: async () => [job({}), job({ company: "London Ltd", location: "London", url: "https://jobs.example/l" })],
+      fetchFunding: async () => [item],
+      fetchReddit: async () => [],
+    };
+  });
+  afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+  it("prints help and fails without a command", async () => {
+    expect(await main([], deps)).toBe(1);
+    expect(lines[0]).toContain("Usage:");
+  });
+
+  it("init, list, signals run, signals list, status", async () => {
+    expect(await main(["init", "me", "--from", EXAMPLE], deps)).toBe(0);
+    expect(lines.at(-1)).toContain('created workspace "me"');
+    await main(["list"], deps);
+    expect(lines.at(-1)).toBe("me");
+
+    expect(await main(["signals", "run", "me"], deps)).toBe(0);
+    expect(lines).toContain("hiring: 2 postings -> 1 signals"); // London dropped by market filter
+    expect(lines).toContain("funding: 1 articles -> 1 signals");
+    expect(lines).toContain("stored 2 new, 0 already known, 0 on do-not-contact");
+    expect(errs).toContain("reddit: skipped, set signals.redditPhrases in workspace.yml");
+
+    await main(["signals", "run", "me", "--only", "funding"], deps);
+    expect(lines.at(-1)).toBe("stored 0 new, 1 already known, 0 on do-not-contact");
+
+    lines = [];
+    await main(["signals", "list", "me", "--type", "funding"], deps);
+    expect(lines[0]).toContain("Beta raised EUR 5M (seed)");
+    expect(lines[0]).toContain("https://news.example/beta");
+
+    lines = [];
+    await main(["status", "me"], deps);
+    expect(lines.join("\n")).toContain("accounts 2, people 0, signals 2");
+    expect(lines.join("\n")).toContain("by type: funding 1, hiring 1");
+  });
+
+  it("imports a CSV and reports skips", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    const csv = join(home, "list.csv");
+    writeFileSync(csv, "Name,Email,Company\nJana Berg,jana@acme.example,Acme GmbH\nNo Email,,Acme GmbH\n");
+    expect(await main(["import", "me", csv, "--source", "test list", "--signal", "0.4"], deps)).toBe(0);
+    expect(lines).toContain("2 rows: 1 new people, 0 updated, 1 new companies, 1 skipped");
+    expect(lines).toContain("  row 3: no email or LinkedIn URL");
+  });
+
+  it("gives usage errors with exit code 2", async () => {
+    expect(await main(["status", "nope"], deps)).toBe(2);
+    expect(errs.at(-1)).toContain("workspace nope not found");
+    expect(await main(["init", "me"], deps)).toBe(2);
+    expect(await main(["frobnicate"], deps)).toBe(2);
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    expect(await main(["import", "me", "x.csv", "--source", "s", "--signal", "2"], deps)).toBe(2);
+  });
+});

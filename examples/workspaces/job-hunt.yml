@@ -19,9 +19,15 @@ markets:
 exclusions:
   companies: []
   domains: []
-  keywords: [Werkstudent, Praktikum, internship]
+  keywords: [Werkstudent, Praktikum, Praktikant, internship, intern, Ausbildung, Trainee, Junior]
 languages: [en, de]
 timezone: Europe/Berlin
 packs: [job-hunt]
 careerOps:
   enabled: true
+signals:
+  # A company hiring for the job you want is the reason to write to them.
+  hiringRoles: [gtm engineer, growth engineer, revops, head of growth, growth marketing, founders associate, seo]
+  competitors: []
+  redditPhrases: []
+  subreddits: []

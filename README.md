@@ -7,7 +7,7 @@
 <a href="docs/SIGNALS.md"><img alt="Job sources: 9" src="https://img.shields.io/badge/job%20sources-9-22d3ee"></a>
 <a href="docs/SCHEMA.md"><img alt="Schema: 19 tables" src="https://img.shields.io/badge/schema-19%20tables-6f42c1"></a>
 <a href="https://nodejs.org/api/sqlite.html"><img alt="Storage: node:sqlite" src="https://img.shields.io/badge/storage-node%3Asqlite%2C%200%20native%20deps-0f172a"></a>
-<a href="docs/ROADMAP.md"><img alt="Status: phase 1 of 7" src="https://img.shields.io/badge/status-phase%201%20of%207-f59e0b"></a>
+<a href="docs/ROADMAP.md"><img alt="Status: phase 2 of 7" src="https://img.shields.io/badge/status-phase%202%20of%207-f59e0b"></a>
 </p>
 
 **huntgtm** is an open, local-first GTM engine. It watches for **signals** (a company hiring for the problem you solve, a fresh funding round, someone engaging with a competitor), finds the people behind them, writes a first message **about that reason**, waits for your approval, sends from **your own** email and LinkedIn accounts at a safe pace, and sorts the replies into one inbox.
@@ -15,7 +15,7 @@
 It runs on your laptop. Each market you sell into is a separate **workspace**: its own folder and SQLite file under `~/.huntgtm`, never inside this repo. One engine, many uses: a job search today (hiring managers are the buyers), an employer's pipeline tomorrow.
 
 > [!IMPORTANT]
-> **Early build.** The data core and the hiring signal are shipped and tested. Sending, replies, the MCP server and the dashboard are planned and marked as such everywhere below. Nothing here sends a message yet. See [ROADMAP](docs/ROADMAP.md).
+> **Early build.** Signals, scoring, import and the command line are shipped and tested. Sending, replies, the MCP server and the dashboard are planned and marked as such everywhere below. Nothing here sends a message yet. See [ROADMAP](docs/ROADMAP.md).
 
 ## Contents
 
@@ -76,6 +76,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Job board and ATS adapters (9) | ✅ shipped | [`packages/signals/src/jobs`](packages/signals/src/jobs) |
 | Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
 | Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
+| `huntgtm` command line: init, list, signals run/list, import, status | ✅ shipped | [`apps/cli`](apps/cli/src/cli.ts) |
 | Funding signal from EU news feeds: company, amount, round, date | ✅ shipped | [`funding.ts`](packages/signals/src/funding.ts) |
 | Reddit asks and complaints about competitors (needs a free Reddit app) | ✅ shipped, tested against mocks | [`reddit.ts`](packages/signals/src/reddit.ts) |
 | CSV and list import: Sales Navigator, Clay, Apollo, HubSpot exports | ✅ shipped | [`import.ts`](packages/core/src/import.ts) |
@@ -100,24 +101,45 @@ pnpm install
 pnpm typecheck && pnpm test && pnpm smoke
 ```
 
-Create a workspace from one of the [examples](examples/workspaces) and pull live hiring signals into it:
+Create a workspace from one of the [examples](examples/workspaces), pull signals, and look at them:
 
-```js
-// try.mjs  (run with: node try.mjs)
-import { createWorkspace, readWorkspaceConfig } from "./packages/core/src/index.ts";
-import { fetchAllSources, hiringSignals, storeSignals } from "./packages/signals/src/index.ts";
-
-const ws = createWorkspace("demo", readWorkspaceConfig("examples/workspaces/job-hunt.yml"));
-const jobs = await fetchAllSources({ roles: ["marketing", "growth", "sales"], locations: ["Berlin"], remote: true });
-const signals = hiringSignals(jobs, { rolePhrases: ["marketing", "growth", "sales"], maxAgeDays: 30 });
-console.log(storeSignals(ws.db, signals));          // { inserted, duplicate, suppressed }
-console.log(signals.slice(0, 5).map((s) => `${s.strength}  ${s.summary}  ${s.evidenceUrl}`));
+```sh
+pnpm huntgtm init me --from examples/workspaces/job-hunt.yml
+pnpm huntgtm signals run me          # hiring, funding, reddit
+pnpm huntgtm signals list me --limit 10
+pnpm huntgtm import me leads.csv --source "Sales Nav export" --signal 0.4
+pnpm huntgtm status me
 ```
 
-With no configuration this pulls from Arbeitnow and the Bundesagentur fuer Arbeit. Pass `countries: ["DE"]` to `hiringSignals` to keep your market only. Add board tokens and keys (see [Signals](#signals)) for more coverage; narrow phrases like `gtm engineer` need those, because one free board rarely has them.
+A real run of the job-hunt example on 2 December 2026, with no keys configured:
+
+```
+hiring: 372 postings -> 6 signals
+funding: 30 articles -> 12 signals
+stored 18 new, 0 already known, 0 on do-not-contact
+
+0.67  hiring    2026-11-30  secunet Security Networks AG is hiring: Head of Cloud Growth (m/w/d)
+0.57  hiring    2026-11-20  HelloFresh SE is hiring: Team Lead, SEO & GEO (all genders)
+0.54  hiring    2026-11-17  7Learnings is hiring: Senior RevOps Manager (m/f/d) - Berlin
+0.49  hiring    2026-11-12  SPREAD GmbH is hiring: GTM Engineer (f/m/d)
+```
+
+Each line is followed by its evidence link. Without keys, hiring signals come from Arbeitnow and the Bundesagentur fuer Arbeit, and funding from EU-Startups and Tech.eu. Add board tokens and keys for more coverage ([CREDENTIALS](docs/CREDENTIALS.md)). Workspaces land in `~/.huntgtm/workspaces/<name>`; set `HUNTGTM_HOME` to put them elsewhere.
 
 > [!NOTE]
 > **Known limits.** Country is inferred from the location text and URL; postings whose country cannot be inferred are kept rather than dropped. Recruitment agencies posting for clients are recognised by name and scored down, unless the workspace targets recruiters.
+
+### What a workspace listens for
+
+```yaml
+signals:
+  hiringRoles: [gtm engineer, revops, head of growth, seo]   # postings that count as a hiring signal
+  competitors: [ExampleTool]                                 # for Reddit complaints
+  redditPhrases: [alternative to exampletool]                # needs a free Reddit app
+  subreddits: [sales, startups]
+exclusions:
+  keywords: [Werkstudent, Praktikum, internship]             # titles to drop
+```
 
 ## Core concepts
 
@@ -307,6 +329,7 @@ huntgtm/
 ├── assets/                 banner, pipeline diagram, review card illustration (SVG)
 ├── docs/                   architecture, schema, signals, safety, compliance, comparison, roadmap
 ├── examples/workspaces/    job-hunt.yml, b2b-sales.yml (validated by tests)
+├── apps/cli/               the huntgtm command
 ├── packages/
 │   ├── core/               workspaces, migrations, revisions, idempotency, suppression
 │   ├── signals/            job sources, hiring signal, market filter

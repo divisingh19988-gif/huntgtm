@@ -36,6 +36,8 @@ export type HiringOptions = {
   maxEvidence?: number;
   /** ISO country codes. Postings in other known countries are dropped; unknown ones are kept. */
   countries?: string[];
+  /** Drop postings whose title contains any of these (case-insensitive), e.g. ["Werkstudent", "Praktikum"]. */
+  excludeKeywords?: string[];
 };
 
 const DAY = 86_400_000;
@@ -66,6 +68,8 @@ export function hiringSignals(jobs: RawJob[], opts: HiringOptions): HiringSignal
   for (const job of jobs) {
     if (!job.company.trim() || !job.url) continue;
     if (!inMarket(job, opts.countries ?? [])) continue;
+    const lowerTitle = job.title.toLowerCase();
+    if ((opts.excludeKeywords ?? []).some((k) => k.trim() && lowerTitle.includes(k.trim().toLowerCase()))) continue;
     const role = matchRole(job.title, opts.rolePhrases);
     if (!role) continue;
     const posted = job.postedAt ? Date.parse(job.postedAt) : NaN;

@@ -16,6 +16,9 @@ try {
     personas: [{ name: "Founders", titles: ["Founder"] }],
   });
   const ws = core.openWorkspace("smoke");
+  const cli = await import("../apps/cli/src/cli.ts");
+  const out = [];
+  if ((await cli.main(["list"], { out: (l) => out.push(l), err: () => {}, home })) !== 0 || out[0] !== "smoke") throw new Error(`cli smoke failed: ${out}`);
   const migrations = ws.db.prepare("SELECT count(*) AS n FROM schema_migrations").get().n;
   if (migrations < 1) throw new Error("no migrations applied");
   if (!Array.isArray(signals.SOURCES) || signals.SOURCES.length < 9) throw new Error("job sources missing");

@@ -9,9 +9,9 @@ gantt
     axisFormat %d %b
     section Core
     P0 Workspaces, schema, job sources        :done,    p0, 2026-12-02, 3d
-    P1 Signals, scoring, CRM basics           :active,  p1, after p0, 7d
+    P1 Signals, scoring, CRM basics           :done,    p1, after p0, 7d
     section Outreach
-    P2 Writer, review queue, email, replies   :         p2, after p1, 7d
+    P2 Writer, review queue, email, replies   :active,  p2, after p1, 7d
     P3 LinkedIn, sequencer, warm-up, A/B      :         p3, after p2, 7d
     P4 Inbox pool, deliverability, approvals  :         p4, after p3, 7d
     section Surfaces
@@ -29,7 +29,7 @@ gantt
 - [x] 9 job board and ATS adapters with tests
 - [x] CI: typecheck, tests, plain-Node smoke run
 
-## P1: signals (in progress)
+## P1: signals (done)
 
 - [x] Hiring signal with evidence, strength and dedup
 - [x] Funding signal from EU news feeds, with round, amount and date
@@ -38,8 +38,10 @@ gantt
 - [x] Fix Bundesagentur source: moved to API v6, employment offers only
 - [x] Market filter: country inferred from location and URL
 - [x] Intent score 0 to 100, tiers hot (65+), warm (35+), watching, with breakdown and reasons
-- [ ] `huntgtm signals run` command
-- Verify: dry run on 20 real DE companies, every signal has a working evidence link
+- [x] `huntgtm` command: init, list, signals run, signals list, import, status
+- [x] Title keyword exclusions (internships, working-student roles)
+- Verified 2026-12-02: live run of the job-hunt example, 372 postings and 30 articles to 18 signals, each with its evidence link
+- Moved: post-engager signal to P3 (needs LinkedIn), inbound webhook signal to P5
 
 ## P2: first outreach
 

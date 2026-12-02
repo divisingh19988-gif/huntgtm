@@ -6,13 +6,20 @@ import { inferCountry, inMarket } from "./geo.ts";
 /** A signal ready to store: who, why now, and the proof. */
 export type SignalDraft = {
   dedupKey: string;
-  type: "hiring";
+  type: string;
   company: string;
   summary: string;
   evidenceUrl: string;
   excerpt: string;
   strength: number;
   observedAt: string;
+  /** Optional account facts the signal reveals (e.g. country from a news article). */
+  account?: { country?: string };
+  payload: Record<string, unknown>;
+};
+
+export type HiringSignal = SignalDraft & {
+  type: "hiring";
   payload: {
     role: string;
     country: string;
@@ -50,7 +57,7 @@ export function matchRole(title: string, phrases: string[]): string | null {
  * Strength rises with posting count and freshness: 0.4 base, +0.1 per extra
  * posting (max +0.3), +0.3 scaled by recency of the newest posting.
  */
-export function hiringSignals(jobs: RawJob[], opts: HiringOptions): SignalDraft[] {
+export function hiringSignals(jobs: RawJob[], opts: HiringOptions): HiringSignal[] {
   const now = (opts.now ?? new Date()).getTime();
   const maxAge = (opts.maxAgeDays ?? 30) * DAY;
   const maxEvidence = opts.maxEvidence ?? 5;
@@ -69,7 +76,7 @@ export function hiringSignals(jobs: RawJob[], opts: HiringOptions): SignalDraft[
     byCompany.set(key, g);
   }
 
-  const out: SignalDraft[] = [];
+  const out: HiringSignal[] = [];
   for (const [key, g] of byCompany) {
     const sorted = [...g.jobs].sort((a, b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
     const evidence = sorted.slice(0, maxEvidence);
@@ -107,7 +114,8 @@ export function storeSignals(db: Db, drafts: SignalDraft[]): StoreResult {
   const result: StoreResult = { inserted: 0, duplicate: 0, suppressed: [] };
   const findAccount = db.prepare("SELECT id FROM accounts WHERE lower(name) = ?");
   const allAccounts = db.prepare("SELECT id, name FROM accounts");
-  const insAccount = db.prepare("INSERT INTO accounts (id, name) VALUES (?, ?)");
+  const insAccount = db.prepare("INSERT INTO accounts (id, name, country) VALUES (?, ?, ?)");
+  const fillCountry = db.prepare("UPDATE accounts SET country = ? WHERE id = ? AND country IS NULL");
   const insSignal = db.prepare(
     `INSERT OR IGNORE INTO signals (id, dedup_key, type, account_id, summary, evidence_url, excerpt, strength, payload, observed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -123,7 +131,9 @@ export function storeSignals(db: Db, drafts: SignalDraft[]): StoreResult {
       let acc = findAccount.get(d.company.toLowerCase()) as { id: string } | undefined;
       acc ??= (allAccounts.all() as { id: string; name: string }[]).find((a) => normCompany(a.name) === norm);
       const accountId = acc?.id ?? randomUUID();
-      if (!acc) insAccount.run(accountId, d.company);
+      const country = d.account?.country || (typeof d.payload.country === "string" ? d.payload.country : "") || null;
+      if (!acc) insAccount.run(accountId, d.company, country);
+      else if (country) fillCountry.run(country, accountId);
       const r = insSignal.run(
         randomUUID(), d.dedupKey, d.type, accountId, d.summary, d.evidenceUrl, d.excerpt, d.strength,
         JSON.stringify(d.payload), d.observedAt,

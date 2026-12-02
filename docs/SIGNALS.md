@@ -50,6 +50,25 @@ capped at 1 and rounded to two decimals. Three fresh postings beat one stale one
 
 Returns `{ inserted, duplicate, suppressed }`.
 
+## Funding signal
+
+`fetchFundingFeeds()` then `fundingSignals(items, { maxAgeDays: 45 })` in [`packages/signals/src/funding.ts`](../packages/signals/src/funding.ts).
+
+| Feed | URL |
+|---|---|
+| EU-Startups | `https://www.eu-startups.com/feed/` |
+| Tech.eu | `https://tech.eu/feed/` |
+
+A headline becomes a signal only when all three are found:
+
+1. **An amount**: `€920.6k`, `$2M`, `EUR 12,5 million`, `£1.2bn`.
+2. **A funding verb**: raises, secures, bags, lands, closes, emerges from stealth with...
+3. **A company name** in one of three shapes: `<Company> raises ...`, `With €4M in funding, <Company> prepares ...`, `<Investor> backs <Company>`. Lead-ins such as "EXCLUSIVE:", "Berlin-based", "German fintech" are stripped, and the country is kept.
+
+VC fund launches ("launches €200M second fund") are skipped. One signal per company per month: the same round in two feeds is merged and both links are kept in `payload.sources`.
+
+**Strength**: 0.5, +0.1 at 1M or +0.2 at 10M (face value, any currency), +0.1 for a seed to series C round.
+
 ## Job sources
 
 All in [`packages/signals/src/jobs/sources`](../packages/signals/src/jobs/sources). Each implements:

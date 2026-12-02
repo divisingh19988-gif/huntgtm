@@ -32,7 +32,7 @@ gantt
 ## P1: signals (in progress)
 
 - [x] Hiring signal with evidence, strength and dedup
-- [ ] Funding signal from EU news feeds, with round, amount and date
+- [x] Funding signal from EU news feeds, with round, amount and date
 - [ ] Reddit asks and complaints
 - [ ] CSV and list import
 - [x] Fix Bundesagentur source: moved to API v6, employment offers only

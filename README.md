@@ -76,7 +76,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Job board and ATS adapters (9) | ✅ shipped | [`packages/signals/src/jobs`](packages/signals/src/jobs) |
 | Hiring signal: postings grouped per company with evidence | ✅ shipped | [`hiring.ts`](packages/signals/src/hiring.ts) |
 | Market filter: country inferred from location and URL | ✅ shipped | [`geo.ts`](packages/signals/src/geo.ts) |
-| Funding, Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
+| Funding signal from EU news feeds: company, amount, round, date | ✅ shipped | [`funding.ts`](packages/signals/src/funding.ts) |
+| Reddit, post-engager, inbound and list signals | 🛠 next (phase 1) | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer and review queue | 📋 phase 2 | |
 | Email sending (Gmail, inbox pool), reply triage | 📋 phase 2 to 4 | |
@@ -163,6 +164,10 @@ A company posting a role that matches your phrases. The rules:
 5. Companies on the do-not-contact list are never stored. Re-runs never create duplicates.
 6. With `countries`, postings in other known countries are dropped. Country comes from the source, else from city or country names in the location, else from the URL's country domain.
 
+### Funding signal (shipped)
+
+A company announcing a round in [EU-Startups](https://www.eu-startups.com) or [Tech.eu](https://tech.eu). The headline must contain an amount, a funding verb and a company name, or the item is skipped: the parser never guesses a company. VC fund launches are excluded. The same round reported by both feeds becomes one signal with both links. Country is taken from the headline when it says ("Berlin-based", "France's"). A live run on 2 December 2026 turned 30 feed items into 14 signals.
+
 ### Job sources
 
 | Source | Covers | Needs | Config |
@@ -183,7 +188,6 @@ A source that is not configured returns nothing and logs one line. A source that
 
 | Signal | Source | Phase |
 |---|---|---|
-| Funding round, with round, amount and date | EU-Startups, Gruenderszene, Tech.eu feeds | 1 |
 | People asking for a tool like yours, or complaining about a competitor | Reddit search | 1 |
 | People engaging with a competitor's or your own LinkedIn posts | Unipile | 3 |
 | Inbound signups and form fills | Webhook, HubSpot | 5 |

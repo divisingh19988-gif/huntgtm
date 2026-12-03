@@ -180,6 +180,20 @@ describe("huntgtm cli", () => {
     expect(await main(["linkedin", "replies", "me"], deps)).toBe(2);
   });
 
+  it("post engagers and the variants report", async () => {
+    const { DryRunLinkedIn } = await import("@huntgtm/channels");
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    const li = new DryRunLinkedIn();
+    li.engagers = [{ name: "Mara Klein", headline: "Head of Growth at Acme GmbH", profileUrl: "https://linkedin.com/in/mara", kind: "comment" }];
+    lines = [];
+    expect(await main(["signals", "engagers", "me", "https://www.linkedin.com/posts/x-activity-7270000000000000000-a", "--competitor", "Rival", "--live"], { ...deps, liveLinkedIn: () => li })).toBe(0);
+    expect(lines[0]).toBe("1 engager signals, 1 new people, 0 without a company in their headline, 0 on do-not-contact");
+    expect(await main(["signals", "engagers", "me", "https://x"], deps)).toBe(2);
+    lines = [];
+    await main(["report", "variants", "me"], deps);
+    expect(lines[0]).toBe("no A/B results yet: add variants to a sequence step and send");
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

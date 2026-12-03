@@ -12,8 +12,8 @@ gantt
     P1 Signals, scoring, CRM basics           :done,    p1, after p0, 7d
     section Outreach
     P2 Writer, review queue, email, replies   :done,    p2, after p1, 7d
-    P3 LinkedIn, sequencer, warm-up, A/B      :active,  p3, after p2, 7d
-    P4 Inbox pool, deliverability, approvals  :         p4, after p3, 7d
+    P3 LinkedIn, sequencer, warm-up, A/B      :done,    p3, after p2, 7d
+    P4 Inbox pool, deliverability, approvals  :active,  p4, after p3, 7d
     section Surfaces
     P5 MCP, REST, webhooks, CRM sync          :         p5, after p4, 7d
     P6 Dashboard, extension, research tools   :         p6, after p5, 14d
@@ -52,13 +52,13 @@ gantt
 - [x] Follow-up drafts when a wait is over, into the review queue
 - Verified with tests: dry-run sends, 13 seeded replies in English and German classified correctly, answers sent in the same thread. Not yet verified against a live Gmail account (needs your credentials)
 
-## P3: LinkedIn
+## P3: LinkedIn (done)
 
 - [x] Unipile client (resolve, invite, message, relations, inbox), mock-tested; errors mapped to limit, already, auth
 - [x] Sequencer: step graph, waits, invite then message after acceptance, freeze on reply
 - [x] Pacing and warm-up from [SAFETY](SAFETY.md): ramp, daily and weekly caps, hours, sparse ticks, random waits, 24/48/72h back-off with a single test invite
-- [ ] A/B variants per step with reply-rate comparison
-- [ ] Post-engager signal
+- [x] A/B variants per step with reply-rate comparison (two-proportion z-test, too early under 30 per variant)
+- [x] Post-engager signal (reactions and comments, competitor or own post)
 - [x] LinkedIn replies into the same inbox; opt-outs suppress every known identity; answers go back on the channel they came from
 - [x] Semi-manual mode: same gates and caps, you act, huntgtm records
 - Verified: 14-day simulated clock, 300 leads, a tick every 6 minutes: invites per day exactly 5, 7, 10, 12, 15 then 15, none on weekends, all between 08:30 and 18:00 Berlin, no notes, about a quarter of ticks act

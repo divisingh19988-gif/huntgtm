@@ -22,7 +22,7 @@
       <text x="58" y="246" fill="#e2e8f0">Reddit / X asks</text>
       <text x="58" y="268" fill="#e2e8f0">Inbound + lists</text>
       <rect x="58" y="290" width="112" height="24" rx="12" fill="#14532d"/>
-      <text x="70" y="307" font-size="12" fill="#bbf7d0">3 of 5 shipped</text>
+      <text x="70" y="307" font-size="12" fill="#bbf7d0">4 of 5 shipped</text>
 
       <line x1="217" y1="225" x2="243" y2="225" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 

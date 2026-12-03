@@ -80,6 +80,19 @@ VC fund launches ("launches €200M second fund") are skipped. One signal per co
 
 +0.1 when the thread has 10 or more comments. Posts older than 30 days, deleted authors and AutoModerator are skipped. Each phrase is searched in quotes, newest first, optionally inside chosen subreddits. These signals have no company and are stored without an account.
 
+## Post engagers
+
+`storeEngagers(db, engagers, { postUrl, competitor })` in [`packages/signals/src/engagers.ts`](../packages/signals/src/engagers.ts); engagers come from `client.postEngagers(postUrl)` (Unipile: post, then its reactions and comments).
+
+| Who | Strength |
+|---|---|
+| Commented on a competitor's post | 0.8 |
+| Reacted to a competitor's post | 0.7 |
+| Commented on your post | 0.7 |
+| Reacted to your post | 0.6 |
+
+The headline gives title and company ("CFO at Beta", "CFO @ Beta", "Leiterin Finanzen bei Delta AG"). People whose headline names no company are stored with a signal but cannot be queued until they have a company. A comment and a reaction by the same person count once, as the comment.
+
 ## Job sources
 
 All in [`packages/signals/src/jobs/sources`](../packages/signals/src/jobs/sources). Each implements:

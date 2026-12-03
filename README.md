@@ -7,7 +7,7 @@
 <a href="docs/SIGNALS.md"><img alt="Job sources: 9" src="https://img.shields.io/badge/job%20sources-9-22d3ee"></a>
 <a href="docs/SCHEMA.md"><img alt="Schema: 19 tables" src="https://img.shields.io/badge/schema-19%20tables-6f42c1"></a>
 <a href="https://nodejs.org/api/sqlite.html"><img alt="Storage: node:sqlite" src="https://img.shields.io/badge/storage-node%3Asqlite%2C%200%20native%20deps-0f172a"></a>
-<a href="docs/ROADMAP.md"><img alt="Status: phase 3 of 7" src="https://img.shields.io/badge/status-phase%203%20of%207-f59e0b"></a>
+<a href="docs/ROADMAP.md"><img alt="Status: phase 4 of 7" src="https://img.shields.io/badge/status-phase%204%20of%207-f59e0b"></a>
 </p>
 
 **huntgtm** is an open, local-first GTM engine. It watches for **signals** (a company hiring for the problem you solve, a fresh funding round, someone engaging with a competitor), finds the people behind them, writes a first message **about that reason**, waits for your approval, sends from **your own** email and LinkedIn accounts at a safe pace, and sorts the replies into one inbox.
@@ -80,7 +80,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Funding signal from EU news feeds: company, amount, round, date | ✅ shipped | [`funding.ts`](packages/signals/src/funding.ts) |
 | Reddit asks and complaints about competitors (needs a free Reddit app) | ✅ shipped, tested against mocks | [`reddit.ts`](packages/signals/src/reddit.ts) |
 | CSV and list import: Sales Navigator, Clay, Apollo, HubSpot exports | ✅ shipped | [`import.ts`](packages/core/src/import.ts) |
-| Post-engager signal (phase 3, needs LinkedIn) and inbound webhook signal (phase 5) | 📋 planned | |
+| Inbound webhook signal | 📋 phase 5 | |
 | Intent scoring 0 to 100, hot / warm / watching, with reasons | ✅ shipped | [`packages/score`](packages/score/src/score.ts) |
 | Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
 | Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
@@ -88,7 +88,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Reply triage: rule-based classes (EN and DE), freeze on every channel, opt-outs to do-not-contact, drafted answers, your decision; follow-up drafts when due | ✅ shipped, reading a live inbox needs Gmail credentials | [`replies.ts`](packages/outreach/src/replies.ts), [`inbox.ts`](packages/channels/src/inbox.ts) |
 | LinkedIn via Unipile: connect without a note, message after acceptance, warm-up, daily and weekly caps, hours, back-off on limits (14-day simulation test) | ✅ shipped, mock-tested; live needs a Unipile account | [`linkedin.ts`](packages/outreach/src/linkedin.ts), [`channels/linkedin.ts`](packages/channels/src/linkedin.ts) |
 | LinkedIn replies in the same inbox, semi-manual mode (you click, huntgtm keeps the caps) | ✅ shipped | [`linkedin.ts`](packages/outreach/src/linkedin.ts) |
-| Post-engager signal, A/B variants | 🛠 next (phase 3) | |
+| Post-engager signal: who reacted to or commented on a LinkedIn post (yours or a competitor's) | ✅ shipped, live needs Unipile | [`engagers.ts`](packages/signals/src/engagers.ts) |
+| A/B variants per step, with a reply-rate report and a two-proportion test | ✅ shipped | [`report.ts`](packages/outreach/src/report.ts) |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
 | CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
 | Dashboard, browser extension, n8n node | 📋 phase 6 | |
@@ -200,6 +201,10 @@ A company announcing a round in [EU-Startups](https://www.eu-startups.com) or [T
 
 Posts asking for a tool like yours ("any alternative to X?", "what CRM do you use?") or complaining about a named competitor. Reddit refuses unauthenticated API calls, so this needs a free Reddit app ([CREDENTIALS](docs/CREDENTIALS.md)). Reddit users are anonymous, so these are **listening signals** with no company: open the thread and answer it yourself.
 
+### Post engagers (shipped)
+
+`huntgtm signals engagers me <post-url> --competitor "Rival" --live` reads who reacted to or commented on a LinkedIn post through Unipile. Each person is created with the title and company from their headline ("Head of Growth at Acme GmbH"), and gets a signal: a comment counts more than a reaction, a competitor's post more than your own. Company pages and hidden profiles are skipped.
+
 ### Lists (shipped)
 
 `importPeopleCsv(db, csvText, { source, signalStrength })` reads exports from Sales Navigator, Clay, Apollo, HubSpot or a spreadsheet: comma or semicolon separated, quoted fields, Excel BOM. Headers are matched by common names ("First Name", "Person Linkedin Url", "Company Name", "work_email"...). Each row needs a name plus an email or LinkedIn URL. Re-imports update people instead of duplicating them and only fill empty fields. Do-not-contact rows are skipped, and every skip comes back with its row number and reason.
@@ -224,7 +229,6 @@ A source that is not configured returns nothing and logs one line. A source that
 
 | Signal | Source | Phase |
 |---|---|---|
-| People engaging with a competitor's or your own LinkedIn posts | Unipile | 3 |
 | Inbound signups and form fills | Webhook, HubSpot | 5 |
 | Founder cohorts, GitHub stargazers | Import | 6 |
 | Lookalikes of a seed customer, competitor case-study customers | Web research | 6 |
@@ -289,6 +293,17 @@ pnpm huntgtm queue followups me               # draft follow-ups whose wait is o
 | Referral, relevant later, question, objection, interview, other | Lead frozen on every channel, answer drafted, waits for you |
 
 Your decisions: `send`, `booking_link`, `snooze` (unfreezes after N days), `meeting_booked` (logged on the account timeline), `dismiss`, `opt_out`. An answer you approve is the only message that reaches a frozen lead, and it goes out in the same thread from the same inbox.
+
+## A/B tests
+
+Give a sequence step two or three angles and leads alternate between them; the writer is told which angle to use:
+
+```json
+{ "id": "s1", "kind": "email", "step": "first", "next": null,
+  "variants": ["lead with the hiring signal", "lead with a question about their process"] }
+```
+
+`huntgtm report variants me --sequence "default email"` shows replies and meetings per variant and a two-proportion z-test. It says "too early" until each variant has 30 contacted people.
 
 ## Sending safely
 

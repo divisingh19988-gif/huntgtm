@@ -5,7 +5,7 @@ import { lint, writeDraft, type Channel, type Lang, type Llm } from "@huntgtm/wr
 
 /** A sequence step. Steps form a graph through `next`. */
 export type Step =
-  | { id: string; kind: "email" | "linkedin_invite" | "linkedin_message"; step: "first" | "followup"; next: string | null; /** Invites only: send a note. Default none. */ note?: boolean }
+  | { id: string; kind: "email" | "linkedin_invite" | "linkedin_message"; step: "first" | "followup"; next: string | null; /** Invites only: send a note. Default none. */ note?: boolean; /** A/B test: one angle per variant, leads alternate between them. */ variants?: string[] }
   | { id: string; kind: "wait"; days: number; next: string | null };
 
 export const DEFAULT_EMAIL_SEQUENCE: Step[] = [
@@ -91,6 +91,12 @@ export async function buildQueue(db: Db, config: WorkspaceConfig, opts: BuildOpt
     if (channel !== "email" && !p.linkedin_url) { result.skipped.push({ person: p.full_name, reason: "no LinkedIn URL" }); continue; }
 
     const top = signals[0]!;
+    // A/B: alternate leads between the step's variants, A, B, C...
+    const variants = first.variants ?? [];
+    const vIndex = variants.length
+      ? (db.prepare("SELECT count(*) AS n FROM leads WHERE sequence_id = ?").get(sequenceId) as { n: number }).n % variants.length
+      : -1;
+    const variant = vIndex >= 0 ? String.fromCharCode(65 + vIndex) : null;
     const language = (p.language === "de" || p.language === "en" ? p.language : config.languages[0] ?? "en") as Lang;
     // Connection requests go without a note unless the step asks for one.
     const w = channel === "linkedin_invite" && !first.note
@@ -101,6 +107,7 @@ export async function buildQueue(db: Db, config: WorkspaceConfig, opts: BuildOpt
         person: { name: p.full_name, title: p.title }, company: p.account,
         signal: { type: top.type, summary: top.summary, evidenceUrl: top.evidenceUrl },
         offer: config.offer, sender: { name: config.sender?.name ?? "", signature: config.sender?.signature },
+        angle: vIndex >= 0 ? variants[vIndex] : undefined,
       },
       opts.llm,
     );
@@ -108,8 +115,8 @@ export async function buildQueue(db: Db, config: WorkspaceConfig, opts: BuildOpt
     const messageId = randomUUID();
     tx(db, () => {
       db.prepare(
-        "INSERT INTO leads (id, person_id, sequence_id, current_step, intent_score, intent_tier, score_reasons) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      ).run(leadId, p.person_id, sequenceId, first.id, s.score, s.tier, JSON.stringify(s.reasons));
+        "INSERT INTO leads (id, person_id, sequence_id, current_step, intent_score, intent_tier, score_reasons, variant) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run(leadId, p.person_id, sequenceId, first.id, s.score, s.tier, JSON.stringify(s.reasons), variant);
       db.prepare(
         `INSERT INTO messages (id, lead_id, step_id, channel, kind, subject, body, why_now, writer, lint_issues)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

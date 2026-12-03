@@ -12,6 +12,14 @@ export class LinkedInError extends Error {
 
 export type Relation = { providerId: string; publicIdentifier: string; connectedAt: string };
 export type InboundLinkedIn = { providerId: string; fromProviderId: string; text: string; receivedAt: string };
+export type PostEngager = { name: string; headline: string; profileUrl: string; providerId?: string; kind: "reaction" | "comment"; at?: string };
+
+/** The activity id in a LinkedIn post URL (/posts/...-activity-123-... or /feed/update/urn:li:activity:123). */
+export function postActivityId(url: string): string {
+  const m = /activity[-:](\d{10,25})/i.exec(url);
+  if (!m?.[1]) throw new LinkedInError("not_found", `not a LinkedIn post URL: ${url}`);
+  return m[1];
+}
 
 export interface LinkedInClient {
   readonly name: string;
@@ -24,6 +32,8 @@ export interface LinkedInClient {
   relations(since: Date): Promise<Relation[]>;
   /** Messages received since a time. */
   inbox(since: Date): Promise<InboundLinkedIn[]>;
+  /** People who reacted to or commented on a post. */
+  postEngagers(postUrl: string): Promise<PostEngager[]>;
 }
 
 /** The slug in linkedin.com/in/<slug>. */
@@ -60,6 +70,11 @@ export class DryRunLinkedIn implements LinkedInClient {
   }
   async inbox(since: Date) {
     return this.replies.filter((r) => r.receivedAt >= since.toISOString());
+  }
+  engagers: PostEngager[] = [];
+  async postEngagers(postUrl: string) {
+    postActivityId(postUrl);
+    return this.engagers;
   }
 }
 
@@ -134,6 +149,26 @@ export class UnipileLinkedIn implements LinkedInClient {
       .filter((m) => !m.is_sender && m.id && m.sender_id)
       .map((m) => ({ providerId: `unipile:${m.id}`, fromProviderId: String(m.sender_id), text: String(m.text ?? ""), receivedAt: String(m.timestamp ?? new Date().toISOString()) }));
   }
+  async postEngagers(postUrl: string) {
+    const acc = `account_id=${encodeURIComponent(this.accountId)}`;
+    const post = await this.call<{ social_id?: string }>("GET", `/posts/${encodeURIComponent(postActivityId(postUrl))}?${acc}`);
+    if (!post.social_id) throw new LinkedInError("not_found", "post has no social_id");
+    const sid = encodeURIComponent(post.social_id);
+    const reactions = await this.call<{ items?: { author?: UnipileAuthor }[] }>("GET", `/posts/${sid}/reactions?${acc}&limit=100`);
+    const comments = await this.call<{ items?: { author?: UnipileAuthor; date?: string }[] }>("GET", `/posts/${sid}/comments?${acc}&limit=100`);
+    const out = new Map<string, PostEngager>();
+    for (const r of reactions.items ?? []) { const e = engagerFrom(r.author, "reaction"); if (e) out.set(e.profileUrl, e); }
+    for (const c of comments.items ?? []) { const e = engagerFrom(c.author, "comment", c.date); if (e) out.set(e.profileUrl, e); } // a comment beats a reaction
+    return [...out.values()];
+  }
+}
+
+export type UnipileAuthor = { id?: string; name?: string; headline?: string; profile_url?: string; public_identifier?: string };
+
+function engagerFrom(a: UnipileAuthor | undefined, kind: "reaction" | "comment", at?: string): PostEngager | null {
+  const url = a?.profile_url ?? (a?.public_identifier ? `https://www.linkedin.com/in/${a.public_identifier}` : "");
+  if (!a?.name || !/linkedin\.com\/in\//i.test(url)) return null; // company pages and hidden profiles are skipped
+  return { name: a.name, headline: a.headline ?? "", profileUrl: url, providerId: a.id, kind, at };
 }
 
 export function unipileFromEnv(env = process.env, f: Fetch = fetch): UnipileLinkedIn | null {

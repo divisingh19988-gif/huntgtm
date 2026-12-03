@@ -62,3 +62,23 @@ describe("UnipileLinkedIn (mocked API)", () => {
     expect(unipileFromEnv({ HUNTGTM_UNIPILE_DSN: "d", HUNTGTM_UNIPILE_API_KEY: "k", HUNTGTM_UNIPILE_ACCOUNT_ID: "a" })).toBeInstanceOf(UnipileLinkedIn);
   });
 });
+
+describe("post engagers (mocked Unipile)", () => {
+  it("reads reactions and comments, skips company pages, comment wins over reaction", async () => {
+    const { postActivityId } = await import("./linkedin.ts");
+    expect(postActivityId("https://www.linkedin.com/posts/x_y-activity-7270000000000000000-abcd")).toBe("7270000000000000000");
+    expect(postActivityId("https://www.linkedin.com/feed/update/urn:li:activity:7270000000000000001/")).toBe("7270000000000000001");
+    expect(() => postActivityId("https://linkedin.com/in/x")).toThrow();
+    const { calls, client } = mock((url) =>
+      /\/posts\/\d+\?/.test(url) ? Response.json({ social_id: "urn:li:activity:7270000000000000000" })
+      : url.includes("/reactions") ? Response.json({ items: [
+          { author: { id: "A", name: "Mara", headline: "CFO at Acme", profile_url: "https://www.linkedin.com/in/mara" } },
+          { author: { id: "C", name: "Acme GmbH", profile_url: "https://www.linkedin.com/company/acme" } },
+        ] })
+      : Response.json({ items: [{ author: { id: "A", name: "Mara", headline: "CFO at Acme", public_identifier: "mara" }, date: "2026-12-02T10:00:00Z" }] }),
+    );
+    const got = await client.postEngagers("https://www.linkedin.com/posts/x_y-activity-7270000000000000000-abcd");
+    expect(got).toEqual([{ name: "Mara", headline: "CFO at Acme", profileUrl: "https://www.linkedin.com/in/mara", providerId: "A", kind: "comment", at: "2026-12-02T10:00:00Z" }]);
+    expect(calls[1]!.url).toContain("/posts/urn%3Ali%3Aactivity%3A7270000000000000000/reactions?account_id=acc%201");
+  });
+});

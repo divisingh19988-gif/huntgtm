@@ -17,11 +17,12 @@ import {
   fundingSignals,
   hiringSignals,
   storeSignals,
+  storeEngagers,
   type FeedItem,
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { variantReport, addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
 import { DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
@@ -53,6 +54,8 @@ Usage:
   huntgtm list
   huntgtm signals run <workspace> [--only hiring,funding,reddit]
   huntgtm signals list <workspace> [--type hiring] [--limit 20]
+  huntgtm signals engagers <workspace> <post-url> [--competitor "<name>"] --live
+  huntgtm report variants <workspace> [--sequence "<name>"]
   huntgtm import <workspace> <file.csv> --source "<list name>" [--signal 0.4]
   huntgtm queue build <workspace> [--limit 10] [--tier warm] [--channel email|linkedin] [--no-llm]
   huntgtm queue list <workspace>
@@ -105,6 +108,8 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       channel: { type: "string" },
       account: { type: "string" },
       manual: { type: "boolean" },
+      competitor: { type: "string" },
+      sequence: { type: "string" },
       days: { type: "string" },
     },
   });
@@ -180,6 +185,30 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       }
       const r = storeSignals(ws.db, drafts);
       out(`stored ${r.inserted} new, ${r.duplicate} already known, ${r.suppressed.length} on do-not-contact`);
+      return 0;
+    }
+
+    if (cmd === "signals" && sub === "engagers") {
+      const ws = open(rest[0], deps);
+      const postUrl = rest[1];
+      if (!postUrl) throw usage("signals engagers <workspace> <post-url> --live");
+      if (!values.live) throw usage("signals engagers needs --live (it reads the post through Unipile)");
+      const client = (deps.liveLinkedIn ?? (() => unipileFromEnv()))();
+      if (!client) throw usage("--live needs Unipile credentials: see docs/CREDENTIALS.md");
+      const r = storeEngagers(ws.db, await client.postEngagers(postUrl), { postUrl, competitor: values.competitor, now: deps.now });
+      out(`${r.signals} engager signals, ${r.people} new people, ${r.noCompany} without a company in their headline, ${r.suppressed} on do-not-contact`);
+      return 0;
+    }
+
+    if (cmd === "report" && sub === "variants") {
+      const ws = open(rest[0], deps);
+      const r = variantReport(ws.db, values.sequence ?? "default email");
+      if (!r || !r.variants.length) {
+        out("no A/B results yet: add variants to a sequence step and send");
+        return 0;
+      }
+      for (const v of r.variants) out(`${v.variant}  contacted ${v.contacted}  replied ${v.replied} (${(v.replyRate * 100).toFixed(1)}%)  meetings ${v.meetings} (${(v.meetingRate * 100).toFixed(1)}%)`);
+      if (r.comparison) out(`${r.comparison.verdict} (p = ${r.comparison.pValue.toFixed(3)})`);
       return 0;
     }
 

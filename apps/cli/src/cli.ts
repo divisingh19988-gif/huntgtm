@@ -22,8 +22,8 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { checkSender, ingestBounces, variantReport, addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
-import { DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
+import { buildDigest, formatDigest, processTaps, pushDrafts, checkSender, ingestBounces, variantReport, addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { postSlack, TelegramBot, DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
 
@@ -41,6 +41,9 @@ export type Deps = {
   liveTransports?: () => Record<string, EmailTransport>;
   /** Live inbox reader, used only with --live. */
   liveLinkedIn?: () => LinkedInClient | null;
+  /** Chat clients (tests); default from HUNTGTM_TELEGRAM_* and HUNTGTM_SLACK_WEBHOOK_URL. */
+  telegram?: { bot: Pick<TelegramBot, "send" | "taps" | "answer">; chatId: string } | null;
+  slack?: ((text: string) => Promise<void>) | null;
   /** DNS resolver for sender checks (tests). */
   resolver?: import("@huntgtm/channels").Resolver;
   /** Random source for the LinkedIn scheduler (tests). */
@@ -80,6 +83,9 @@ Usage:
   huntgtm replies fetch <workspace> (--from-file replies.json | --live) [--days 7]
   huntgtm replies list <workspace>
   huntgtm replies decide <workspace> <id> send|booking_link|snooze|meeting_booked|dismiss|opt_out [--body-file f] [--days 30]
+  huntgtm notify push <workspace>              send new drafts to Telegram with Approve / Skip buttons
+  huntgtm notify poll <workspace>              apply the buttons you tapped
+  huntgtm notify digest <workspace>            daily digest to Slack and/or Telegram (printed if neither is set)
   huntgtm status <workspace>
 
 Workspaces live in ~/.huntgtm (or $HUNTGTM_HOME). Nothing here sends messages.`;
@@ -496,6 +502,32 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         return 0;
       }
       throw usage(`unknown replies action: ${sub}`);
+    }
+
+    if (cmd === "notify") {
+      const ws = open(rest[0], deps);
+      const env = process.env;
+      const telegram = deps.telegram !== undefined ? deps.telegram
+        : env.HUNTGTM_TELEGRAM_BOT_TOKEN && env.HUNTGTM_TELEGRAM_CHAT_ID ? { bot: new TelegramBot(env.HUNTGTM_TELEGRAM_BOT_TOKEN), chatId: env.HUNTGTM_TELEGRAM_CHAT_ID } : null;
+      const slack = deps.slack !== undefined ? deps.slack
+        : env.HUNTGTM_SLACK_WEBHOOK_URL ? (text: string) => postSlack(env.HUNTGTM_SLACK_WEBHOOK_URL!, text) : null;
+      if (sub === "push" || sub === "poll") {
+        if (!telegram) throw usage("set HUNTGTM_TELEGRAM_BOT_TOKEN and HUNTGTM_TELEGRAM_CHAT_ID: see docs/CREDENTIALS.md");
+        if (sub === "push") out(`${await pushDrafts(ws.db, telegram.bot, telegram.chatId, { now: deps.now })} drafts sent to Telegram`);
+        else {
+          const r = await processTaps(ws.db, telegram.bot, telegram.chatId, deps.now);
+          out(`${r.approved} approved, ${r.skipped} skipped, ${r.ignored} ignored${r.errors.length ? `, ${r.errors.length} not applied: ${r.errors.join("; ")}` : ""}`);
+        }
+        return 0;
+      }
+      if (sub === "digest") {
+        const text = formatDigest(buildDigest(ws.db, deps.now), ws.slug);
+        if (slack) await slack(text);
+        if (telegram) await telegram.bot.send(telegram.chatId, text);
+        out(slack || telegram ? `digest sent to ${[slack && "Slack", telegram && "Telegram"].filter(Boolean).join(" and ")}` : text);
+        return 0;
+      }
+      throw usage(`unknown notify action: ${sub}`);
     }
 
     if (cmd === "status") {

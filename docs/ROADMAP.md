@@ -13,9 +13,9 @@ gantt
     section Outreach
     P2 Writer, review queue, email, replies   :done,    p2, after p1, 7d
     P3 LinkedIn, sequencer, warm-up, A/B      :done,    p3, after p2, 7d
-    P4 Inbox pool, deliverability, approvals  :active,  p4, after p3, 7d
+    P4 Inbox pool, deliverability, approvals  :done,    p4, after p3, 7d
     section Surfaces
-    P5 MCP, REST, webhooks, CRM sync          :         p5, after p4, 7d
+    P5 MCP, REST, webhooks, CRM sync          :active,  p5, after p4, 7d
     P6 Dashboard, extension, research tools   :         p6, after p5, 14d
     P7 Play packs, benchmark                  :         p7, after p6, 7d
 ```
@@ -63,11 +63,11 @@ gantt
 - [x] Semi-manual mode: same gates and caps, you act, huntgtm records
 - Verified: 14-day simulated clock, 300 leads, a tick every 6 minutes: invites per day exactly 5, 7, 10, 12, 15 then 15, none on weekends, all between 08:30 and 18:00 Berlin, no notes, about a quarter of ticks act
 
-## P4: scale email
+## P4: scale email (done)
 
 - [x] Inbox pool with per-inbox caps and lead stickiness (shipped early, in P2)
 - [x] SPF, DKIM, DMARC and MX checks; bounce and complaint handling (EN and DE); inbox health with automatic pause
-- [ ] One inbox across channels; approvals from Slack or Telegram; daily digest
+- [x] One inbox across channels (done in P3); approvals from Telegram with Approve and Skip buttons; daily digest to Slack or Telegram. Slack approvals need a public URL for interactivity, so Slack gets the digest only
 
 ## P5: surfaces
 

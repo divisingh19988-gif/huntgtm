@@ -13,6 +13,9 @@ Everything that needs an account or key, how to get it, and what works without i
 
 | LinkedIn sending | `HUNTGTM_UNIPILE_DSN`, `HUNTGTM_UNIPILE_API_KEY`, `HUNTGTM_UNIPILE_ACCOUNT_ID` | Unipile: 7-day free trial, then EUR 49 a month for up to 10 connected accounts (checked 2026-12-02) | unipile.com, connect your LinkedIn through their hosted login, copy the DSN, API key and account id | `linkedin tick` stays a dry run; `--live` refuses to start |
 
+| Approvals and digest in Telegram | `HUNTGTM_TELEGRAM_BOT_TOKEN`, `HUNTGTM_TELEGRAM_CHAT_ID` | Free | Talk to @BotFather to create a bot, send your bot a message, read your chat id from `getUpdates` | `notify push` and `notify poll` refuse to start |
+| Digest in Slack | `HUNTGTM_SLACK_WEBHOOK_URL` | Free | Slack app with an incoming webhook for one channel | Digest goes to Telegram or is printed |
+
 Sources that need nothing: Arbeitnow, Bundesagentur fuer Arbeit, EU-Startups and Tech.eu funding feeds.
 
 Rows are added here as each integration ships (email, LinkedIn, CRMs).

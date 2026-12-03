@@ -214,6 +214,23 @@ describe("huntgtm cli", () => {
     expect(lines[0]).toBe("1 bounces, 0 complaints");
   });
 
+  it("notify: digest printed without chat, pushed and polled with Telegram", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    lines = [];
+    await main(["notify", "digest", "me"], { ...deps, telegram: null, slack: null });
+    expect(lines[0]!.split("\n")[0]).toBe("huntgtm me: daily digest");
+    expect(await main(["notify", "push", "me"], { ...deps, telegram: null, slack: null })).toBe(2);
+    const posted: string[] = [];
+    lines = [];
+    await main(["notify", "digest", "me"], { ...deps, telegram: null, slack: async (t) => { posted.push(t); } });
+    expect(lines[0]).toBe("digest sent to Slack");
+    expect(posted[0]).toContain("Needs you:");
+    const bot = { send: async () => {}, taps: async () => [], answer: async () => {} };
+    lines = [];
+    await main(["notify", "poll", "me"], { ...deps, telegram: { bot, chatId: "42" }, slack: null });
+    expect(lines[0]).toBe("0 approved, 0 skipped, 0 ignored");
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

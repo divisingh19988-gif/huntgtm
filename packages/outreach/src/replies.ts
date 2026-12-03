@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HuntError, notFound, suppress, tx, type Db, type WorkspaceConfig } from "@huntgtm/core";
-import type { InboundEmail } from "@huntgtm/channels";
+import type { InboundEmail, InboundLinkedIn } from "@huntgtm/channels";
 import { writeDraft, type Lang, type Llm } from "@huntgtm/writer";
 import type { Step } from "./queue.ts";
 
@@ -36,19 +36,34 @@ export type IngestResult = {
  * every sequence and drafts an answer; an out-of-office reply only delays the
  * next step; an opt-out goes on do-not-contact for good.
  */
+/** One inbound reply, normalised across channels. */
+type Inbound = { channel: "email" | "linkedin"; providerId: string; subject: string; body: string; receivedAt: string; key: string };
+type PersonRow = { id: string; full_name: string; language: string | null; company: string | null; email: string | null; linkedin_url: string | null };
+
 export async function ingestReplies(db: Db, emails: InboundEmail[], config: WorkspaceConfig, opts: { llm?: Llm | null; now?: Date } = {}): Promise<IngestResult> {
+  return ingest(db, emails.map((e) => ({ channel: "email", providerId: e.providerId, subject: e.subject, body: e.body, receivedAt: e.receivedAt, key: e.from.toLowerCase() })), config, opts);
+}
+
+/** LinkedIn messages, matched to people by their LinkedIn id. */
+export async function ingestLinkedInReplies(db: Db, items: InboundLinkedIn[], config: WorkspaceConfig, opts: { llm?: Llm | null; now?: Date } = {}): Promise<IngestResult> {
+  return ingest(db, items.map((m) => ({ channel: "linkedin", providerId: m.providerId, subject: "", body: m.text, receivedAt: m.receivedAt, key: m.fromProviderId })), config, opts);
+}
+
+async function ingest(db: Db, items: Inbound[], config: WorkspaceConfig, opts: { llm?: Llm | null; now?: Date }): Promise<IngestResult> {
   const now = opts.now ?? new Date();
   const res: IngestResult = { stored: 0, duplicates: 0, unmatched: [], byClass: {} };
-  const personBy = db.prepare("SELECT p.id, p.full_name, p.language, a.name AS company FROM people p LEFT JOIN accounts a ON a.id = p.account_id WHERE lower(p.email) = ?");
+  const cols = "p.id, p.full_name, p.language, p.email, p.linkedin_url, a.name AS company FROM people p LEFT JOIN accounts a ON a.id = p.account_id";
+  const byEmail = db.prepare(`SELECT ${cols} WHERE lower(p.email) = ?`);
+  const byLinkedIn = db.prepare(`SELECT ${cols} WHERE p.linkedin_provider_id = ?`);
   const leadsOf = db.prepare("SELECT id FROM leads WHERE person_id = ? ORDER BY updated_at DESC");
 
-  for (const e of emails) {
-    const person = personBy.get(e.from.toLowerCase()) as { id: string; full_name: string; language: string | null; company: string | null } | undefined;
+  for (const e of items) {
+    const person = (e.channel === "email" ? byEmail : byLinkedIn).get(e.key) as PersonRow | undefined;
     if (!person) {
-      res.unmatched.push(e.from);
+      res.unmatched.push(e.key);
       continue;
     }
-    if (db.prepare("SELECT 1 FROM replies WHERE channel = 'email' AND provider_id = ?").get(e.providerId)) {
+    if (db.prepare("SELECT 1 FROM replies WHERE channel = ? AND provider_id = ?").get(e.channel, e.providerId)) {
       res.duplicates++;
       continue;
     }
@@ -59,14 +74,17 @@ export async function ingestReplies(db: Db, emails: InboundEmail[], config: Work
 
     tx(db, () => {
       db.prepare(
-        "INSERT INTO replies (id, lead_id, person_id, channel, provider_id, body, received_at, class, draft_answer) VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?)",
-      ).run(randomUUID(), leads[0]?.id ?? null, person.id, e.providerId, e.body.slice(0, 5000), e.receivedAt, cls, draft);
+        "INSERT INTO replies (id, lead_id, person_id, channel, provider_id, body, received_at, class, draft_answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run(randomUUID(), leads[0]?.id ?? null, person.id, e.channel, e.providerId, e.body.slice(0, 5000), e.receivedAt, cls, draft);
       if (cls === "out_of_office") {
         db.prepare(
           "UPDATE leads SET next_action_at = ?, updated_at = ?, revision = revision + 1 WHERE person_id = ? AND next_action_at IS NOT NULL",
         ).run(new Date(now.getTime() + 7 * 86_400_000).toISOString(), now.toISOString(), person.id);
       } else if (cls === "rejection") {
-        suppress(db, "email", e.from, `replied: ${e.body.slice(0, 80).replace(/\s+/g, " ")}`);
+        const why = `replied: ${e.body.slice(0, 80).replace(/\s+/g, " ")}`;
+        // Suppress every identity we know, so no channel contacts them again.
+        if (person.email) suppress(db, "email", person.email, why);
+        if (person.linkedin_url) suppress(db, "linkedin", person.linkedin_url, why);
         db.prepare("UPDATE leads SET stage = 'skipped', frozen = 1, next_action_at = NULL, updated_at = ?, revision = revision + 1 WHERE person_id = ?").run(now.toISOString(), person.id);
         db.prepare("UPDATE messages SET status = 'skipped', skip_reason = 'opted out' WHERE status IN ('draft','approved') AND lead_id IN (SELECT id FROM leads WHERE person_id = ?)").run(person.id);
       } else {
@@ -80,7 +98,7 @@ export async function ingestReplies(db: Db, emails: InboundEmail[], config: Work
   return res;
 }
 
-async function answerDraft(cls: ReplyClass, e: InboundEmail, person: { full_name: string; company: string | null }, config: WorkspaceConfig, lang: Lang, llm: Llm | null): Promise<string> {
+async function answerDraft(cls: ReplyClass, e: { body: string; providerId: string }, person: { full_name: string; company: string | null }, config: WorkspaceConfig, lang: Lang, llm: Llm | null): Promise<string> {
   const first = person.full_name.split(/\s+/)[0];
   const sign = config.sender?.signature || config.sender?.name || "";
   const link = config.bookingLink;
@@ -136,8 +154,8 @@ export type Decision = "send" | "booking_link" | "snooze" | "meeting_booked" | "
  */
 export function decideReply(db: Db, replyId: string, decision: Decision, opts: { text?: string; days?: number; now?: Date; bookingLink?: string } = {}): void {
   const now = opts.now ?? new Date();
-  const r = db.prepare("SELECT r.id, r.lead_id, r.person_id, r.provider_id, r.draft_answer, r.decision, p.email FROM replies r JOIN people p ON p.id = r.person_id WHERE r.id = ?").get(replyId) as
-    | { id: string; lead_id: string | null; person_id: string; provider_id: string; draft_answer: string | null; decision: string | null; email: string | null }
+  const r = db.prepare("SELECT r.id, r.lead_id, r.person_id, r.channel, r.provider_id, r.draft_answer, r.decision, p.email, p.linkedin_url FROM replies r JOIN people p ON p.id = r.person_id WHERE r.id = ?").get(replyId) as
+    | { id: string; lead_id: string | null; person_id: string; channel: string; provider_id: string; draft_answer: string | null; decision: string | null; email: string | null; linkedin_url: string | null }
     | undefined;
   if (!r) throw notFound("reply", replyId);
   if (r.decision) throw new HuntError(409, "already_decided", `reply already decided: ${r.decision}`);
@@ -153,8 +171,8 @@ export function decideReply(db: Db, replyId: string, decision: Decision, opts: {
       if (!text || /\[(your answer|ihre antwort)\]/i.test(text)) throw new HuntError(400, "no_text", "write the answer first (the draft still has a placeholder)");
       db.prepare(
         `INSERT INTO messages (id, lead_id, step_id, channel, kind, subject, body, why_now, status, approved_at, writer)
-         VALUES (?, ?, 'reply', 'email', 'reply', NULL, ?, ?, 'approved', ?, 'you')`,
-      ).run(randomUUID(), r.lead_id, text, `answer to their reply (${r.provider_id})`, now.toISOString());
+         VALUES (?, ?, 'reply', ?, 'reply', NULL, ?, ?, 'approved', ?, 'you')`,
+      ).run(randomUUID(), r.lead_id, r.channel === "linkedin" ? "linkedin" : "email", text, `answer to their reply (${r.provider_id})`, now.toISOString());
     } else if (decision === "snooze") {
       const days = opts.days ?? 30;
       if (!(days >= 1 && days <= 365)) throw new HuntError(400, "bad_days", "snooze 1 to 365 days");
@@ -168,6 +186,7 @@ export function decideReply(db: Db, replyId: string, decision: Decision, opts: {
       ).run(randomUUID(), now.toISOString(), r.person_id);
     } else if (decision === "opt_out") {
       if (r.email) suppress(db, "email", r.email, "opt-out decided on a reply");
+      if (r.linkedin_url) suppress(db, "linkedin", r.linkedin_url, "opt-out decided on a reply");
       db.prepare("UPDATE leads SET stage = 'skipped', next_action_at = NULL, updated_at = ?, revision = revision + 1 WHERE person_id = ?").run(now.toISOString(), r.person_id);
     }
     db.prepare("UPDATE replies SET decision = ?, decided_at = ? WHERE id = ?").run(decision, now.toISOString(), r.id);

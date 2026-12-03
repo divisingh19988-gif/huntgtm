@@ -21,7 +21,7 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, linkedinTick, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
 import { DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
@@ -60,10 +60,13 @@ Usage:
   huntgtm queue edit <workspace> <id> --body-file <file> [--subject "..."]
   huntgtm queue skip <workspace> <id> [--reason "..."]
   huntgtm sender add <workspace> --email <address> --name "<from name>" [--provider gmail] [--daily 20] [--warmup]
-  huntgtm sender add-linkedin <workspace> --name "<you>" [--account <unipile account id>] [--daily 15] [--warmup]
+  huntgtm sender add-linkedin <workspace> --name "<you>" [--account <unipile account id> | --manual] [--daily 15] [--warmup]
   huntgtm sender list <workspace>
   huntgtm linkedin tick <workspace> [--live]   one scheduler tick (run every few minutes); dry run unless --live
   huntgtm linkedin sync <workspace> [--live]   mark accepted connection requests
+  huntgtm linkedin replies <workspace> --live  read LinkedIn messages into the reply inbox
+  huntgtm linkedin tasks <workspace>           semi-manual: what to do by hand now
+  huntgtm linkedin done <workspace> <id>       semi-manual: record that you did it
   huntgtm sequence list <workspace>
   huntgtm sequence approve <workspace> <name>
   huntgtm send run <workspace> [--live]      dry run unless --live
@@ -101,6 +104,7 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       "from-file": { type: "string" },
       channel: { type: "string" },
       account: { type: "string" },
+      manual: { type: "boolean" },
       days: { type: "string" },
     },
   });
@@ -283,12 +287,14 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       if (sub === "add-linkedin") {
         if (!values.name) throw usage('sender add-linkedin <workspace> --name "<you>" [--account <id>]');
         const live = !!values.account;
+        if (live && values.manual) throw usage("use either --account or --manual");
+        const provider = values.manual ? "manual" : live ? "unipile" : "dry";
         addLinkedInSender(ws.db, {
-          id: randomUUID(), label: values.name, accountId: values.account ?? "dry-run", provider: live ? "unipile" : "dry",
+          id: randomUUID(), label: values.name, accountId: values.account ?? provider, provider,
           timezone: ws.config.timezone, dailyLimit: Number(values.daily ?? 15),
           warmupStartedOn: values.warmup || live ? (deps.now ?? new Date()).toISOString().slice(0, 10) : undefined,
         });
-        out(`added LinkedIn sender ${values.name} (${live ? "unipile" : "dry run"}, ${values.daily ?? 15}/day${values.warmup || live ? ", warming up" : ""})`);
+        out(`added LinkedIn sender ${values.name} (${provider === "dry" ? "dry run" : provider}, ${values.daily ?? 15}/day${values.warmup || live ? ", warming up" : ""})`);
         return 0;
       }
       if (sub === "list") {
@@ -363,6 +369,32 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
           out(`${values.live ? "" : "dry run: "}${n("sent")} ${values.live ? "done" : "would be done"}, ${n("held")} held, ${n("skipped")} skipped, ${n("failed")} failed`);
           for (const o of r.outcomes) if (o.status !== "sent") out(`  ${o.messageId.slice(0, 8)} ${o.status}: ${"reason" in o ? o.reason : o.error}`);
         }
+        return 0;
+      }
+      if (sub === "tasks") {
+        const tasks = manualTasks(ws.db, deps.now);
+        if (!tasks.length) out("nothing to do by hand right now (outside hours, caps reached, or nothing approved)");
+        for (const t of tasks) {
+          out(`\n[${t.messageId.slice(0, 8)}] ${t.kind === "linkedin_invite" ? "send a connection request (no note)" : "send this message"}: https://www.${t.profileUrl}`);
+          if (t.body) out(t.body.split("\n").map((l) => `  | ${l}`).join("\n"));
+        }
+        if (tasks.length) out(`\nwhen done: huntgtm linkedin done ${ws.slug} <id>`);
+        return 0;
+      }
+      if (sub === "done") {
+        const prefix = rest[1];
+        const task = prefix ? manualTasks(ws.db, deps.now).find((t) => t.messageId.startsWith(prefix.toLowerCase())) : undefined;
+        if (!task) throw usage(`no due task ${prefix ?? ""}: see huntgtm linkedin tasks ${ws.slug}`);
+        markManualDone(ws.db, task.messageId, deps.now);
+        out(`recorded ${task.messageId.slice(0, 8)} as done`);
+        return 0;
+      }
+      if (sub === "replies") {
+        if (!values.live) throw usage("linkedin replies needs --live (it reads your LinkedIn inbox through Unipile)");
+        const since = new Date((deps.now ?? new Date()).getTime() - (Number(values.days ?? 7) || 7) * 86_400_000);
+        const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
+        const r = await ingestLinkedInReplies(ws.db, await client.inbox(since), ws.config, { llm, now: deps.now });
+        out(`${r.stored} new LinkedIn replies, ${r.duplicates} already seen, ${r.unmatched.length} from people not in this workspace`);
         return 0;
       }
       if (sub === "sync") {

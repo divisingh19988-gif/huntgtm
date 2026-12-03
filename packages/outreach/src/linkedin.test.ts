@@ -128,3 +128,47 @@ describe("acceptance, then messages", () => {
     expect(db.prepare("SELECT stage FROM leads WHERE stage = 'messaged'").all()).toHaveLength(1);
   });
 });
+
+describe("LinkedIn replies", () => {
+  it("freeze the lead, and your approved answer goes back over LinkedIn", async () => {
+    const { ingestLinkedInReplies, listReplies, decideReply } = await import("./replies.ts");
+    const db = await seed(1, { warmup: "2026-11-01" });
+    const client = new DryRunLinkedIn();
+    await linkedinTick(db, { clients: { dry: client }, now: MON, rng: () => 0, sleep: noSleep });
+    const r = await ingestLinkedInReplies(db, [{ providerId: "unipile:m1", fromProviderId: "urn:li:p0", text: "Happy to talk, when works?", receivedAt: "2026-12-07T10:00:00Z" }], config, { now: MON });
+    expect(r).toMatchObject({ stored: 1, byClass: { meeting_intent: 1 } });
+    expect(db.prepare("SELECT stage, frozen FROM leads").get()).toEqual({ stage: "replied", frozen: 1 });
+    decideReply(db, listReplies(db)[0]!.id, "send", { text: "Hi P0, Tuesday 10:00 works for me. Sam", now: MON });
+    await linkedinTick(db, { clients: { dry: client }, now: new Date("2026-12-07T10:30:00Z"), rng: () => 0, sleep: noSleep });
+    expect(client.log.at(-1)).toEqual({ action: "message", to: "urn:li:p0", text: "Hi P0, Tuesday 10:00 works for me. Sam" });
+  });
+
+  it("an opt-out on LinkedIn suppresses the LinkedIn profile", async () => {
+    const { ingestLinkedInReplies } = await import("./replies.ts");
+    const { suppressedReason } = await import("@huntgtm/core");
+    const db = await seed(1, { warmup: "2026-11-01" });
+    await linkedinTick(db, { clients: { dry: new DryRunLinkedIn() }, now: MON, rng: () => 0, sleep: noSleep });
+    await ingestLinkedInReplies(db, [{ providerId: "u:2", fromProviderId: "urn:li:p0", text: "not interested", receivedAt: "2026-12-07T10:00:00Z" }], config, { now: MON });
+    expect(suppressedReason(db, { linkedinUrl: "https://linkedin.com/in/p0" })).toMatch(/^replied/);
+    expect((await ingestLinkedInReplies(db, [{ providerId: "u:3", fromProviderId: "stranger", text: "hi", receivedAt: "2026-12-07T10:00:00Z" }], config)).unmatched).toEqual(["stranger"]);
+  });
+});
+
+describe("semi-manual mode", () => {
+  it("lists today's tasks within caps, never acts, and records what you did", async () => {
+    const { manualTasks, markManualDone } = await import("./linkedin.ts");
+    const db = await seed(10);
+    db.prepare("UPDATE senders SET provider = 'manual'").run();
+    const client = new DryRunLinkedIn();
+    expect((await linkedinTick(db, { clients: { dry: client, manual: client }, now: MON, rng: () => 0, sleep: noSleep })).outcomes).toEqual([]);
+    expect(client.log).toEqual([]);
+    const tasks = manualTasks(db, MON);
+    expect(tasks).toHaveLength(5); // day 1 of warm-up
+    expect(tasks[0]!.profileUrl).toMatch(/^linkedin\.com\/in\/p\d$/);
+    for (const t of tasks) markManualDone(db, t.messageId, MON);
+    expect(manualTasks(db, MON)).toEqual([]); // cap reached
+    expect(() => markManualDone(db, tasks[0]!.messageId, MON)).toThrow(/not due/);
+    expect(db.prepare("SELECT count(*) AS n FROM leads WHERE stage = 'invited'").get()).toEqual({ n: 5 });
+    expect(manualTasks(db, new Date("2026-12-12T09:00:00Z"))).toEqual([]); // Saturday
+  });
+});

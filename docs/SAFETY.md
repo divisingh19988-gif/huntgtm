@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Email: shipped.** Every rule in the email table below is enforced in [`send.ts`](../packages/outreach/src/send.ts) and covered by tests, except DNS checks and inbox health (phase 4). Sending is a dry run unless you pass `--live` with credentials.
 >
-> **LinkedIn: shipped** in [`linkedin.ts`](../packages/outreach/src/linkedin.ts), mock-tested, with a 14-day simulated-clock test that checks the warm-up, daily and weekly caps, weekdays, hours and back-off. Not yet built: idle-day profile views, the restriction alert, and semi-manual mode (next).
+> **LinkedIn: shipped** in [`linkedin.ts`](../packages/outreach/src/linkedin.ts), mock-tested, with a 14-day simulated-clock test that checks the warm-up, daily and weekly caps, weekdays, hours and back-off. Semi-manual mode is shipped. Not yet built: idle-day profile views and a restriction alert (an expired login already pauses the sender).
 
 ## The approval gate
 
@@ -44,7 +44,7 @@ LinkedIn does not allow automation in its user agreement, and accounts that look
 | Restriction or checkpoint | Pause the sender, alert, restart warm-up after you resolve it |
 | Accepted connections | Can be reported hours late; the sequencer never assumes instant acceptance |
 
-**Semi-manual mode.** For anyone who wants no automation on LinkedIn: huntgtm builds the queue and the drafts, opens each profile, and you press send. The sequencer then records what you did.
+**Semi-manual mode.** For anyone who wants no automation on LinkedIn: add the sender with `--manual`. `huntgtm linkedin tasks` lists exactly what is due now, inside the same hours, warm-up and caps, with each profile link and message. You do it by hand and run `huntgtm linkedin done <id>`; huntgtm never acts on a manual sender and refuses to record a task that is not due.
 
 ## Email
 

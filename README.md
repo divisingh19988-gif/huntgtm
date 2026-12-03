@@ -87,7 +87,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Email sending: dry run by default, Gmail API (mock-tested), inbox pool, warm-up, hours, caps, opt-out line | ✅ shipped, live sending needs your Gmail credentials | [`send.ts`](packages/outreach/src/send.ts), [`email.ts`](packages/channels/src/email.ts) |
 | Reply triage: rule-based classes (EN and DE), freeze on every channel, opt-outs to do-not-contact, drafted answers, your decision; follow-up drafts when due | ✅ shipped, reading a live inbox needs Gmail credentials | [`replies.ts`](packages/outreach/src/replies.ts), [`inbox.ts`](packages/channels/src/inbox.ts) |
 | LinkedIn via Unipile: connect without a note, message after acceptance, warm-up, daily and weekly caps, hours, back-off on limits (14-day simulation test) | ✅ shipped, mock-tested; live needs a Unipile account | [`linkedin.ts`](packages/outreach/src/linkedin.ts), [`channels/linkedin.ts`](packages/channels/src/linkedin.ts) |
-| LinkedIn replies, post-engager signal, A/B variants, semi-manual mode | 🛠 next (phase 3) | |
+| LinkedIn replies in the same inbox, semi-manual mode (you click, huntgtm keeps the caps) | ✅ shipped | [`linkedin.ts`](packages/outreach/src/linkedin.ts) |
+| Post-engager signal, A/B variants | 🛠 next (phase 3) | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
 | CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
 | Dashboard, browser extension, n8n node | 📋 phase 6 | |
@@ -317,7 +318,7 @@ The limits: Full detail in [docs/SAFETY.md](docs/SAFETY.md).
 | Stop | Any reply on any channel freezes the lead | Same |
 | Format | Connection requests without a note by default | Plain text, no tracking, opt-out line |
 
-LinkedIn sending uses [Unipile](https://www.unipile.com), which acts on your own account. Automating LinkedIn is against LinkedIn's user agreement and can get an account restricted; the caps above are conservative on purpose, and a 14-day simulated-clock test checks every one of them. A semi-manual mode (queue plus one-click send) is next, for anyone who prefers no automation.
+LinkedIn sending uses [Unipile](https://www.unipile.com), which acts on your own account. Automating LinkedIn is against LinkedIn's user agreement and can get an account restricted; the caps above are conservative on purpose, and a 14-day simulated-clock test checks every one of them. For anyone who prefers no automation there is a semi-manual mode: `sender add-linkedin --manual`, then `linkedin tasks` lists what to do by hand within the same caps, and `linkedin done` records it.
 
 ## Data model
 

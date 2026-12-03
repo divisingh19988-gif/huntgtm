@@ -74,9 +74,68 @@ export type LinkedInRunOptions = {
   perTick?: number;
 };
 
+type DueRow = Record<string, string | number | null>;
+export type DueAction = { messageId: string; kind: string; body: string; leadId: string; personId: string; profileUrl: string; providerId: string | null; stepId: string; steps: string };
+
+/**
+ * What one sender may do right now, after every gate and cap: approved,
+ * sequence approved at its revision, not frozen, not on do-not-contact,
+ * messages only to connections, invites within today's, this week's and
+ * the back-off budget. Suppressed messages are marked skipped as a side effect.
+ */
+export function pickDue(db: Db, sender: Sender, now: Date, skipped: LinkedInOutcome[] = []): DueAction[] {
+  if (!inHours(sender, now)) return [];
+  const c = counts(db, sender, now);
+  let invitesLeft = Math.min(linkedinInviteCap(sender, now) - c.invitesToday, LINKEDIN_WEEKLY_MAX - c.invitesWeek);
+  // While backing off: no invites; when the pause is over, exactly one test invite.
+  if (sender.status === "limited") invitesLeft = sender.limited_until && now.toISOString() >= sender.limited_until ? Math.min(invitesLeft, 1) : 0;
+  let actionsLeft = LINKEDIN_ACTIONS_PER_DAY - c.actionsToday;
+
+  const rows = db
+    .prepare(
+      `SELECT m.id, m.kind, m.body, m.step_id, l.id AS lead_id, l.stage, l.frozen,
+              s.status AS seq_status, s.revision AS seq_rev, s.approved_revision, s.steps,
+              p.id AS person_id, p.linkedin_url, p.linkedin_provider_id, p.email, a.name AS company
+       FROM messages m JOIN leads l ON l.id = m.lead_id JOIN sequences s ON s.id = l.sequence_id
+       JOIN people p ON p.id = l.person_id LEFT JOIN accounts a ON a.id = p.account_id
+       WHERE m.status = 'approved' AND m.channel = 'linkedin' AND (l.sender_id IS NULL OR l.sender_id = ?)
+       ORDER BY CASE m.kind WHEN 'linkedin_invite' THEN 1 ELSE 0 END, m.approved_at`,
+    )
+    .all(sender.id) as DueRow[];
+
+  const out: DueAction[] = [];
+  for (const r of rows) {
+    const id = r.id as string;
+    const kind = r.kind as string;
+    const isReply = kind === "reply";
+    if (!isReply && (!["approved", "active"].includes(r.seq_status as string) || r.approved_revision !== r.seq_rev)) continue;
+    if (!isReply && (r.frozen || ["replied", "meeting_booked", "skipped", "failed"].includes(r.stage as string))) continue;
+    const why = suppressedReason(db, { email: r.email as string | null, linkedinUrl: r.linkedin_url as string | null, company: r.company as string | null });
+    if (why) {
+      db.prepare("UPDATE messages SET status = 'skipped', skip_reason = ?, revision = revision + 1 WHERE id = ?").run(`do-not-contact: ${why}`, id);
+      skipped.push({ messageId: id, status: "skipped", reason: `do-not-contact: ${why}` });
+      continue;
+    }
+    if (!r.linkedin_url) continue;
+    if (kind === "linkedin_invite") {
+      if (invitesLeft <= 0) continue;
+      invitesLeft--;
+    } else {
+      if (actionsLeft <= 0 || !["accepted", "messaged", "followed_up", "replied"].includes(r.stage as string)) continue;
+      actionsLeft--;
+    }
+    out.push({
+      messageId: id, kind, body: (r.body as string) ?? "", leadId: r.lead_id as string, personId: r.person_id as string,
+      profileUrl: r.linkedin_url as string, providerId: r.linkedin_provider_id as string | null, stepId: r.step_id as string, steps: r.steps as string,
+    });
+  }
+  return out;
+}
+
 /**
  * One scheduler tick for LinkedIn. Call it every few minutes; most ticks do
  * nothing on purpose. Every rule from docs/SAFETY.md is enforced here.
+ * Senders with provider "manual" are never acted on: see manualTasks().
  */
 export async function linkedinTick(db: Db, opts: LinkedInRunOptions): Promise<{ acted: boolean; outcomes: LinkedInOutcome[] }> {
   const now = opts.now ?? new Date();
@@ -84,102 +143,75 @@ export async function linkedinTick(db: Db, opts: LinkedInRunOptions): Promise<{ 
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
   if (rng() > (opts.tickChance ?? 0.25)) return { acted: false, outcomes: [] };
 
-  const senders = db.prepare("SELECT * FROM senders WHERE channel = 'linkedin' AND status IN ('active','limited')").all() as Sender[];
+  const senders = db.prepare("SELECT * FROM senders WHERE channel = 'linkedin' AND status IN ('active','limited') AND provider != 'manual'").all() as Sender[];
   const outcomes: LinkedInOutcome[] = [];
 
   for (const sender of senders) {
-    if (!inHours(sender, now)) continue;
     const client = opts.clients[sender.provider];
     if (!client) continue;
-
-    // While backing off, no invites; messages to existing connections may continue.
-    const limited = sender.status === "limited";
-    const c = counts(db, sender, now);
-    let invitesLeft = Math.min(linkedinInviteCap(sender, now) - c.invitesToday, LINKEDIN_WEEKLY_MAX - c.invitesWeek);
-    if (limited) invitesLeft = sender.limited_until && now.toISOString() >= sender.limited_until ? Math.min(invitesLeft, 1) : 0;
-    let actionsLeft = LINKEDIN_ACTIONS_PER_DAY - c.actionsToday;
     let budget = opts.perTick ?? 2;
-
-    const due = db
-      .prepare(
-        `SELECT m.id, m.kind, m.body, m.step_id, l.id AS lead_id, l.stage, l.frozen, l.sender_id,
-                s.status AS seq_status, s.revision AS seq_rev, s.approved_revision, s.steps,
-                p.id AS person_id, p.linkedin_url, p.linkedin_provider_id, p.email, a.name AS company
-         FROM messages m JOIN leads l ON l.id = m.lead_id JOIN sequences s ON s.id = l.sequence_id
-         JOIN people p ON p.id = l.person_id LEFT JOIN accounts a ON a.id = p.account_id
-         WHERE m.status = 'approved' AND m.channel = 'linkedin' AND (l.sender_id IS NULL OR l.sender_id = ?)
-         ORDER BY CASE m.kind WHEN 'linkedin_invite' THEN 1 ELSE 0 END, m.approved_at`,
-      )
-      .all(sender.id) as Record<string, string | number | null>[];
-
-    for (const r of due) {
+    let invitesBlocked = false;
+    for (const a of pickDue(db, sender, now, outcomes)) {
       if (budget <= 0) break;
-      const id = r.id as string;
-      const kind = r.kind as string;
-      const isReply = kind === "reply";
-      if (!isReply && (!["approved", "active"].includes(r.seq_status as string) || r.approved_revision !== r.seq_rev)) continue;
-      if (!isReply && (r.frozen || ["replied", "meeting_booked", "skipped", "failed"].includes(r.stage as string))) continue;
-      const why = suppressedReason(db, { email: r.email as string | null, linkedinUrl: r.linkedin_url as string | null, company: r.company as string | null });
-      if (why) {
-        db.prepare("UPDATE messages SET status = 'skipped', skip_reason = ?, revision = revision + 1 WHERE id = ?").run(`do-not-contact: ${why}`, id);
-        outcomes.push({ messageId: id, status: "skipped", reason: `do-not-contact: ${why}` });
-        continue;
-      }
-      if (kind === "linkedin_invite" && invitesLeft <= 0) continue;
-      if (kind !== "linkedin_invite" && (actionsLeft <= 0 || !["accepted", "messaged", "followed_up", "replied"].includes(r.stage as string))) continue;
-      if (!r.linkedin_url) {
-        outcomes.push({ messageId: id, status: "held", reason: "person has no LinkedIn URL" });
-        continue;
-      }
-
+      if (a.kind === "linkedin_invite" && invitesBlocked) continue;
       try {
-        let pid = r.linkedin_provider_id as string | null;
+        let pid = a.providerId;
         if (!pid) {
-          pid = await client.resolve(publicIdentifier(r.linkedin_url as string));
-          db.prepare("UPDATE people SET linkedin_provider_id = ? WHERE id = ?").run(pid, r.person_id as string);
+          pid = await client.resolve(publicIdentifier(a.profileUrl));
+          db.prepare("UPDATE people SET linkedin_provider_id = ? WHERE id = ?").run(pid, a.personId);
         }
         let res: { providerId: string };
         try {
-          res = kind === "linkedin_invite" ? await client.invite(pid, (r.body as string) || undefined) : await client.message(pid, r.body as string);
+          res = a.kind === "linkedin_invite" ? await client.invite(pid, a.body || undefined) : await client.message(pid, a.body);
         } catch (e) {
-          if (e instanceof LinkedInError && e.kind === "already" && kind === "linkedin_invite") res = { providerId: "already-invited" };
+          if (e instanceof LinkedInError && e.kind === "already" && a.kind === "linkedin_invite") res = { providerId: "already-invited" };
           else throw e;
         }
-        markSent(db, { messageId: id, leadId: r.lead_id as string, senderId: sender.id, kind, stepId: r.step_id as string, steps: r.steps as string, providerId: res.providerId, now });
-        if (kind === "linkedin_invite") {
-          invitesLeft--;
-          if (limited) {
-            db.prepare("UPDATE senders SET status = 'active', limited_until = NULL, backoff_step = 0 WHERE id = ?").run(sender.id);
-            sender.status = "active";
-          }
-        } else actionsLeft--;
+        markSent(db, { ...a, senderId: sender.id, providerId: res.providerId, now });
+        if (a.kind === "linkedin_invite" && sender.status === "limited") {
+          db.prepare("UPDATE senders SET status = 'active', limited_until = NULL, backoff_step = 0 WHERE id = ?").run(sender.id);
+          sender.status = "active";
+        }
         budget--;
-        outcomes.push({ messageId: id, status: "sent", kind });
+        outcomes.push({ messageId: a.messageId, status: "sent", kind: a.kind });
         await sleep(5_000 + Math.floor(rng() * 25_000)); // 5 to 30 seconds, like a person
       } catch (e) {
         if (e instanceof LinkedInError && e.kind === "limit") {
           const step = Math.min(sender.backoff_step, BACKOFF_HOURS.length - 1);
           const until = new Date(now.getTime() + BACKOFF_HOURS[step]! * 3_600_000).toISOString();
           db.prepare("UPDATE senders SET status = 'limited', limited_until = ?, backoff_step = backoff_step + 1 WHERE id = ?").run(until, sender.id);
-          outcomes.push({ messageId: id, status: "held", reason: `LinkedIn limit: invites paused until ${until}` });
-          invitesLeft = 0;
+          outcomes.push({ messageId: a.messageId, status: "held", reason: `LinkedIn limit: invites paused until ${until}` });
+          invitesBlocked = true;
           continue;
         }
         if (e instanceof LinkedInError && e.kind === "auth") {
           db.prepare("UPDATE senders SET status = 'disconnected' WHERE id = ?").run(sender.id);
-          outcomes.push({ messageId: id, status: "held", reason: "LinkedIn account needs reconnecting" });
+          outcomes.push({ messageId: a.messageId, status: "held", reason: "LinkedIn account needs reconnecting" });
           break;
         }
         const error = (e as Error).message.slice(0, 300);
-        db.prepare("UPDATE messages SET status = 'failed', error = ?, revision = revision + 1 WHERE id = ?").run(error, id);
-        outcomes.push({ messageId: id, status: "failed", error });
+        db.prepare("UPDATE messages SET status = 'failed', error = ?, revision = revision + 1 WHERE id = ?").run(error, a.messageId);
+        outcomes.push({ messageId: a.messageId, status: "failed", error });
       }
     }
   }
   return { acted: true, outcomes };
 }
 
-function markSent(db: Db, a: { messageId: string; leadId: string; senderId: string; kind: string; stepId: string; steps: string; providerId: string; now: Date }) {
+/** Semi-manual mode: what to do by hand right now, within the same caps. Nothing is sent. */
+export function manualTasks(db: Db, now = new Date()): (DueAction & { sender: string })[] {
+  const senders = db.prepare("SELECT * FROM senders WHERE channel = 'linkedin' AND provider = 'manual' AND status IN ('active','limited')").all() as Sender[];
+  return senders.flatMap((s) => pickDue(db, s, now).map((a) => ({ ...a, sender: s.id })));
+}
+
+/** Record that you did a manual task. Only tasks manualTasks() offers right now can be marked. */
+export function markManualDone(db: Db, messageId: string, now = new Date()): void {
+  const task = manualTasks(db, now).find((t) => t.messageId === messageId);
+  if (!task) throw new HuntError(409, "not_due", "that task is not due right now (outside hours, over today's cap, or not approved)");
+  markSent(db, { ...task, senderId: task.sender, providerId: `manual:${now.toISOString()}`, now });
+}
+
+function markSent(db: Db, a: { messageId: string; leadId: string; senderId: string; kind: string; stepId: string; steps: string; providerId: string; now: Date }): void {
   const steps = JSON.parse(a.steps) as Step[];
   const cur = steps.find((s) => s.id === a.stepId);
   const next = cur?.next ? steps.find((s) => s.id === cur.next) : undefined;

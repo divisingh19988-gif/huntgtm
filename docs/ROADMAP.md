@@ -11,8 +11,8 @@ gantt
     P0 Workspaces, schema, job sources        :done,    p0, 2026-12-02, 3d
     P1 Signals, scoring, CRM basics           :done,    p1, after p0, 7d
     section Outreach
-    P2 Writer, review queue, email, replies   :active,  p2, after p1, 7d
-    P3 LinkedIn, sequencer, warm-up, A/B      :         p3, after p2, 7d
+    P2 Writer, review queue, email, replies   :done,    p2, after p1, 7d
+    P3 LinkedIn, sequencer, warm-up, A/B      :active,  p3, after p2, 7d
     P4 Inbox pool, deliverability, approvals  :         p4, after p3, 7d
     section Surfaces
     P5 MCP, REST, webhooks, CRM sync          :         p5, after p4, 7d
@@ -43,13 +43,14 @@ gantt
 - Verified 2026-12-02: live run of the job-hunt example, 372 postings and 30 articles to 18 signals, each with its evidence link
 - Moved: post-engager signal to P3 (needs LinkedIn), inbound webhook signal to P5
 
-## P2: first outreach
+## P2: first outreach (done)
 
 - [x] Writer: drafts about the signal, English and German, length limits, rule checks with retry, template fallback
 - [x] Review queue (CLI first): build, list, approve, edit, skip; edits re-checked; rule problems block approval
 - [x] Email sending: plain-text MIME with header-injection checks, dry run by default, Gmail API (mock-tested), sequence approval per revision, hours, caps, warm-up, inbox pool with stickiness, opt-out line, do-not-contact re-checked at send time
-- [ ] Reply triage: classify, freeze, draft an answer
-- Verify: send to a test inbox, seeded replies are classified correctly
+- [x] Reply triage: classify (EN and DE), freeze on every channel, opt-out to do-not-contact, drafted answers, decisions (send, booking link, snooze, meeting booked, dismiss, opt out)
+- [x] Follow-up drafts when a wait is over, into the review queue
+- Verified with tests: dry-run sends, 13 seeded replies in English and German classified correctly, answers sent in the same thread. Not yet verified against a live Gmail account (needs your credentials)
 
 ## P3: LinkedIn
 

@@ -21,8 +21,8 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { addEmailSender, approveMessage, approveSequence, buildQueue, editMessage, listQueue, resolveMessageId, sendDue, skipMessage } from "@huntgtm/outreach";
-import { DryRunTransport, gmailFromEnv, type EmailTransport } from "@huntgtm/channels";
+import { addEmailSender, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { DryRunTransport, GmailInbox, gmailFromEnv, type EmailTransport, type InboundEmail } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
 
@@ -38,6 +38,8 @@ export type Deps = {
   llm?: Llm | null;
   /** Real transports by provider, used only with --live. */
   liveTransports?: () => Record<string, EmailTransport>;
+  /** Live inbox reader, used only with --live. */
+  liveInbox?: () => { fetchSince(since: Date): Promise<InboundEmail[]> } | null;
   now?: Date;
 };
 
@@ -59,6 +61,10 @@ Usage:
   huntgtm sequence list <workspace>
   huntgtm sequence approve <workspace> <name>
   huntgtm send run <workspace> [--live]      dry run unless --live
+  huntgtm queue followups <workspace> [--no-llm]
+  huntgtm replies fetch <workspace> (--from-file replies.json | --live) [--days 7]
+  huntgtm replies list <workspace>
+  huntgtm replies decide <workspace> <id> send|booking_link|snooze|meeting_booked|dismiss|opt_out [--body-file f] [--days 30]
   huntgtm status <workspace>
 
 Workspaces live in ~/.huntgtm (or $HUNTGTM_HOME). Nothing here sends messages.`;
@@ -86,6 +92,8 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       daily: { type: "string" },
       warmup: { type: "boolean" },
       live: { type: "boolean" },
+      "from-file": { type: "string" },
+      days: { type: "string" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
@@ -204,6 +212,12 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         for (const [reason, n] of counts) out(`  - skipped ${n}: ${reason}`);
         return 0;
       }
+      if (sub === "followups") {
+        const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
+        const n = await draftDueFollowups(ws.db, ws.config, { llm, now: deps.now });
+        out(`${n} follow-up draft${n === 1 ? "" : "s"} added to the queue`);
+        return 0;
+      }
       if (sub === "list") {
         const items = listQueue(ws.db);
         if (!items.length) out("queue is empty: huntgtm queue build " + ws.slug);
@@ -307,6 +321,51 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       out(`${n("sent")} ${values.live ? "sent" : "would be sent"}, ${n("held")} held, ${n("skipped")} skipped, ${n("failed")} failed`);
       for (const r of results) if (r.status !== "sent") out(`  ${r.messageId.slice(0, 8)} ${r.status}: ${"reason" in r ? r.reason : r.error}`);
       return 0;
+    }
+
+    if (cmd === "replies") {
+      const ws = open(rest[0], deps);
+      if (sub === "fetch") {
+        let emails: InboundEmail[];
+        if (values["from-file"]) {
+          if (!existsSync(values["from-file"])) throw usage(`file not found: ${values["from-file"]}`);
+          emails = JSON.parse(readFileSync(values["from-file"], "utf8")) as InboundEmail[];
+          if (!Array.isArray(emails)) throw usage("--from-file must hold a JSON array of replies");
+        } else if (values.live) {
+          const inbox = (deps.liveInbox ?? (() => { const g = gmailFromEnv(); return g ? new GmailInbox(() => g.accessToken()) : null; }))();
+          if (!inbox) throw usage("--live needs Gmail credentials with the gmail.readonly scope: see docs/CREDENTIALS.md");
+          const days = Number(values.days ?? 7) || 7;
+          emails = await inbox.fetchSince(new Date((deps.now ?? new Date()).getTime() - days * 86_400_000));
+        } else throw usage("replies fetch <workspace> --from-file <replies.json> | --live");
+        const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
+        const r = await ingestReplies(ws.db, emails, ws.config, { llm, now: deps.now });
+        out(`${r.stored} new replies, ${r.duplicates} already seen, ${r.unmatched.length} from people not in this workspace`);
+        const classes = Object.entries(r.byClass).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(", ");
+        if (classes) out(`  ${classes}`);
+        return 0;
+      }
+      if (sub === "list") {
+        const items = listReplies(ws.db);
+        if (!items.length) out("no replies waiting");
+        for (const i of items) {
+          out(`\n[${i.id.slice(0, 8)}] ${i.class.replace("_", " ")}  ${i.person}${i.company ? `, ${i.company}` : ""}  ${i.receivedAt.slice(0, 16).replace("T", " ")}`);
+          out(i.body.split("\n").map((l) => `  > ${l}`).join("\n"));
+          if (i.draft) out(`  draft answer:\n${i.draft.split("\n").map((l) => `  | ${l}`).join("\n")}`);
+        }
+        return 0;
+      }
+      if (sub === "decide") {
+        const [, prefix, decision] = rest;
+        const all = ["send", "booking_link", "snooze", "meeting_booked", "dismiss", "opt_out"];
+        if (!prefix || !decision || !all.includes(decision)) throw usage(`replies decide <workspace> <id> ${all.join("|")}`);
+        const ids = (ws.db.prepare("SELECT id FROM replies WHERE id LIKE ? LIMIT 2").all(`${prefix.toLowerCase()}%`) as { id: string }[]);
+        if (ids.length !== 1) throw usage(ids.length ? `more than one reply starts with ${prefix}` : `no reply ${prefix}`);
+        const text = values["body-file"] ? readFileSync(values["body-file"], "utf8").trim() : undefined;
+        decideReply(ws.db, ids[0]!.id, decision as Decision, { text, days: values.days ? Number(values.days) : undefined, now: deps.now, bookingLink: ws.config.bookingLink });
+        out(decision === "send" || decision === "booking_link" ? "answer approved; it goes out with the next huntgtm send run" : `recorded: ${decision}`);
+        return 0;
+      }
+      throw usage(`unknown replies action: ${sub}`);
     }
 
     if (cmd === "status") {

@@ -116,7 +116,9 @@ export async function sendDue(db: Db, opts: SendOptions): Promise<SendOutcome[]>
       held("sequence not approved at its current revision");
       continue;
     }
-    if (r.frozen || ["replied", "meeting_booked", "skipped", "failed"].includes(r.stage as string)) {
+    const isReply = r.kind === "reply";
+    // A reply you approved goes to a frozen lead; nothing automatic does.
+    if (!isReply && (r.frozen || ["replied", "meeting_booked", "skipped", "failed"].includes(r.stage as string))) {
       held(`lead is ${r.frozen ? "frozen by a reply" : r.stage}`);
       continue;
     }
@@ -152,7 +154,9 @@ export async function sendDue(db: Db, opts: SendOptions): Promise<SendOutcome[]>
       const res = await transport.send({
         from: { name: sender.label, address: sender.address },
         to: { name: r.full_name as string, address: r.email as string },
-        subject: (r.subject as string | null) ?? `Re: ${r.company ?? ""}`.trim(),
+        subject: isReply
+          ? `Re: ${((db.prepare("SELECT subject FROM messages WHERE lead_id = ? AND status = 'sent' AND subject IS NOT NULL ORDER BY sent_at DESC LIMIT 1").get(r.lead_id as string) as { subject: string } | undefined)?.subject ?? String(r.company ?? "")).replace(/^Re: /i, "")}`
+          : (r.subject as string | null) ?? `Re: ${r.company ?? ""}`.trim(),
         body,
         unsubscribe: sender.address,
       });
@@ -165,6 +169,10 @@ export async function sendDue(db: Db, opts: SendOptions): Promise<SendOutcome[]>
         db.prepare("UPDATE messages SET status = 'sent', sent_at = ?, provider_id = ?, body = ?, revision = revision + 1 WHERE id = ?").run(
           now.toISOString(), res.providerId, body, id,
         );
+        if (isReply) {
+          db.prepare("UPDATE leads SET sender_id = coalesce(sender_id, ?), updated_at = ? WHERE id = ?").run(sender.id, now.toISOString(), r.lead_id as string);
+          return;
+        }
         db.prepare(
           `UPDATE leads SET sender_id = ?, stage = CASE WHEN stage = 'queued' THEN 'messaged' ELSE 'followed_up' END,
            current_step = ?, next_action_at = ?, updated_at = ?, revision = revision + 1 WHERE id = ?`,

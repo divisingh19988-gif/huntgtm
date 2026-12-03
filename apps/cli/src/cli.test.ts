@@ -122,6 +122,24 @@ describe("huntgtm cli", () => {
     expect(errs.at(-1)).toContain("--live needs credentials");
   });
 
+  it("ingests replies from a file, lists and decides them", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    const csv = join(home, "people.csv");
+    writeFileSync(csv, "Name,Email,Title,Company\nMara Klein,mara@acme.example,Head of Growth,Acme GmbH\n");
+    await main(["import", "me", csv, "--source", "t"], deps);
+    const file = join(home, "replies.json");
+    writeFileSync(file, JSON.stringify([{ providerId: "gmail:1", from: "mara@acme.example", subject: "Re", body: "Not right now, maybe next quarter.", receivedAt: "2026-12-02T10:00:00Z" }]));
+    lines = [];
+    await main(["replies", "fetch", "me", "--from-file", file, "--no-llm"], deps);
+    expect(lines).toEqual(["1 new replies, 0 already seen, 0 from people not in this workspace", "  relevant later 1"]);
+    lines = [];
+    await main(["replies", "list", "me"], deps);
+    const id = /\[([0-9a-f]{8})\]/.exec(lines.join("\n"))![1]!;
+    expect(await main(["replies", "decide", "me", id, "snooze", "--days", "60"], deps)).toBe(0);
+    expect(lines.at(-1)).toBe("recorded: snooze");
+    expect(await main(["replies", "fetch", "me", "--live"], { ...deps, liveInbox: () => null })).toBe(2);
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

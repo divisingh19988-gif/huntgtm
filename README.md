@@ -7,7 +7,7 @@
 <a href="docs/SIGNALS.md"><img alt="Job sources: 9" src="https://img.shields.io/badge/job%20sources-9-22d3ee"></a>
 <a href="docs/SCHEMA.md"><img alt="Schema: 19 tables" src="https://img.shields.io/badge/schema-19%20tables-6f42c1"></a>
 <a href="https://nodejs.org/api/sqlite.html"><img alt="Storage: node:sqlite" src="https://img.shields.io/badge/storage-node%3Asqlite%2C%200%20native%20deps-0f172a"></a>
-<a href="docs/ROADMAP.md"><img alt="Status: phase 2 of 7" src="https://img.shields.io/badge/status-phase%202%20of%207-f59e0b"></a>
+<a href="docs/ROADMAP.md"><img alt="Status: phase 3 of 7" src="https://img.shields.io/badge/status-phase%203%20of%207-f59e0b"></a>
 </p>
 
 **huntgtm** is an open, local-first GTM engine. It watches for **signals** (a company hiring for the problem you solve, a fresh funding round, someone engaging with a competitor), finds the people behind them, writes a first message **about that reason**, waits for your approval, sends from **your own** email and LinkedIn accounts at a safe pace, and sorts the replies into one inbox.
@@ -15,7 +15,7 @@
 It runs on your laptop. Each market you sell into is a separate **workspace**: its own folder and SQLite file under `~/.huntgtm`, never inside this repo. One engine, many uses: a job search today (hiring managers are the buyers), an employer's pipeline tomorrow.
 
 > [!IMPORTANT]
-> **Early build.** Signals, scoring, drafting, the review queue and email sending are shipped and tested. Sending runs as a dry run unless you pass `--live` with your own credentials. Replies, LinkedIn, the MCP server and the dashboard are planned and marked as such below. See [ROADMAP](docs/ROADMAP.md).
+> **Early build.** Signals, scoring, drafting, the review queue, email sending and reply handling are shipped and tested. Sending runs as a dry run unless you pass `--live` with your own credentials; the Gmail parts are tested against a mocked API. LinkedIn, the MCP server and the dashboard are planned and marked as such below. See [ROADMAP](docs/ROADMAP.md).
 
 ## Contents
 
@@ -85,7 +85,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
 | Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
 | Email sending: dry run by default, Gmail API (mock-tested), inbox pool, warm-up, hours, caps, opt-out line | ✅ shipped, live sending needs your Gmail credentials | [`send.ts`](packages/outreach/src/send.ts), [`email.ts`](packages/channels/src/email.ts) |
-| Reply triage, follow-up drafts | 🛠 next (phase 2) | |
+| Reply triage: rule-based classes (EN and DE), freeze on every channel, opt-outs to do-not-contact, drafted answers, your decision; follow-up drafts when due | ✅ shipped, reading a live inbox needs Gmail credentials | [`replies.ts`](packages/outreach/src/replies.ts), [`inbox.ts`](packages/channels/src/inbox.ts) |
 | LinkedIn sending with warm-up and caps | 📋 phase 3 | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
 | CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
@@ -269,6 +269,24 @@ sequenceDiagram
         Y->>S: candidate marked not a fit
     end
 ```
+
+## Replies
+
+```sh
+pnpm huntgtm replies fetch me --live          # read the Gmail inbox (or --from-file replies.json)
+pnpm huntgtm replies list me                  # each reply, its class and a drafted answer
+pnpm huntgtm replies decide me 4be1c02d booking_link
+pnpm huntgtm queue followups me               # draft follow-ups whose wait is over
+```
+
+| Reply | What happens |
+|---|---|
+| Out of office | Nothing freezes; the next step moves back a week |
+| Unsubscribe, not interested, "no" | Do-not-contact for good, pending drafts dropped, no answer drafted |
+| Meeting intent | Lead frozen, answer drafted with your booking link |
+| Referral, relevant later, question, objection, interview, other | Lead frozen on every channel, answer drafted, waits for you |
+
+Your decisions: `send`, `booking_link`, `snooze` (unfreezes after N days), `meeting_booked` (logged on the account timeline), `dismiss`, `opt_out`. An answer you approve is the only message that reaches a frozen lead, and it goes out in the same thread from the same inbox.
 
 ## Sending safely
 

@@ -5,7 +5,7 @@ import { lint, writeDraft, type Channel, type Lang, type Llm } from "@huntgtm/wr
 
 /** A sequence step. Steps form a graph through `next`. */
 export type Step =
-  | { id: string; kind: "email" | "linkedin_invite" | "linkedin_message"; step: "first" | "followup"; next: string | null }
+  | { id: string; kind: "email" | "linkedin_invite" | "linkedin_message"; step: "first" | "followup"; next: string | null; /** Invites only: send a note. Default none. */ note?: boolean }
   | { id: string; kind: "wait"; days: number; next: string | null };
 
 export const DEFAULT_EMAIL_SEQUENCE: Step[] = [
@@ -30,6 +30,8 @@ type CandidateRow = {
 
 export type BuildOptions = {
   sequenceName?: string;
+  /** Steps for a new sequence (default: the email sequence). */
+  steps?: Step[];
   limit?: number;
   /** Lowest tier to queue. Default warm. */
   minTier?: Tier;
@@ -52,7 +54,7 @@ const TIER_RANK: Record<Tier, number> = { hot: 2, warm: 1, watching: 0 };
 export async function buildQueue(db: Db, config: WorkspaceConfig, opts: BuildOptions): Promise<BuildResult> {
   const now = opts.now ?? new Date();
   const seqName = opts.sequenceName ?? "default email";
-  const sequenceId = ensureSequence(db, seqName);
+  const sequenceId = ensureSequence(db, seqName, opts.steps);
   const steps = JSON.parse((db.prepare("SELECT steps FROM sequences WHERE id = ?").get(sequenceId) as { steps: string }).steps) as Step[];
   const first = steps[0];
   if (!first || first.kind === "wait") throw new HuntError(400, "bad_sequence", `sequence "${seqName}" must start with a message step`);
@@ -90,7 +92,10 @@ export async function buildQueue(db: Db, config: WorkspaceConfig, opts: BuildOpt
 
     const top = signals[0]!;
     const language = (p.language === "de" || p.language === "en" ? p.language : config.languages[0] ?? "en") as Lang;
-    const w = await writeDraft(
+    // Connection requests go without a note unless the step asks for one.
+    const w = channel === "linkedin_invite" && !first.note
+      ? { draft: { subject: null, body: "", writer: "none" as const }, issues: [] }
+      : await writeDraft(
       {
         channel, step: first.step, language,
         person: { name: p.full_name, title: p.title }, company: p.account,

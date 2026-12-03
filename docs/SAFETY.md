@@ -3,7 +3,7 @@
 > [!NOTE]
 > **Email: shipped.** Every rule in the email table below is enforced in [`send.ts`](../packages/outreach/src/send.ts) and covered by tests, except DNS checks and inbox health (phase 4). Sending is a dry run unless you pass `--live` with credentials.
 >
-> **LinkedIn: planned (phase 3).** The LinkedIn table is the specification it will be built and tested against.
+> **LinkedIn: shipped** in [`linkedin.ts`](../packages/outreach/src/linkedin.ts), mock-tested, with a 14-day simulated-clock test that checks the warm-up, daily and weekly caps, weekdays, hours and back-off. Not yet built: idle-day profile views, the restriction alert, and semi-manual mode (next).
 
 ## The approval gate
 
@@ -36,7 +36,7 @@ LinkedIn does not allow automation in its user agreement, and accounts that look
 | Warm-up for a new sender | 5, 7, 10, 12, then 15 connection requests a day |
 | Daily cap after warm-up | 15 by default, configurable up to 25 |
 | Weekly cap | 100 connection requests |
-| Other actions | Profile visits and likes share a cap of 60 a day |
+| Other actions | Messages and other actions share a cap of 60 a day |
 | Hours | Monday to Friday, 08:30 to 18:00 in the sender's timezone |
 | Pacing | The scheduler ticks every few minutes and acts on only some ticks, with random waits of 5 to 30 seconds between actions |
 | Note on connection requests | None by default. Free LinkedIn accounts get only a few notes a month |

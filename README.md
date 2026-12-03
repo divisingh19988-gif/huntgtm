@@ -15,7 +15,7 @@
 It runs on your laptop. Each market you sell into is a separate **workspace**: its own folder and SQLite file under `~/.huntgtm`, never inside this repo. One engine, many uses: a job search today (hiring managers are the buyers), an employer's pipeline tomorrow.
 
 > [!IMPORTANT]
-> **Early build.** Signals, scoring, drafting, the review queue, email sending and reply handling are shipped and tested. Sending runs as a dry run unless you pass `--live` with your own credentials; the Gmail parts are tested against a mocked API. LinkedIn, the MCP server and the dashboard are planned and marked as such below. See [ROADMAP](docs/ROADMAP.md).
+> **Early build.** Signals, scoring, drafting, the review queue, email sending and reply handling are shipped and tested. Sending runs as a dry run unless you pass `--live` with your own credentials; the Gmail parts are tested against a mocked API. LinkedIn sending is shipped and tested against a mocked Unipile API. The MCP server and the dashboard are planned and marked as such below. See [ROADMAP](docs/ROADMAP.md).
 
 ## Contents
 
@@ -86,7 +86,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
 | Email sending: dry run by default, Gmail API (mock-tested), inbox pool, warm-up, hours, caps, opt-out line | ✅ shipped, live sending needs your Gmail credentials | [`send.ts`](packages/outreach/src/send.ts), [`email.ts`](packages/channels/src/email.ts) |
 | Reply triage: rule-based classes (EN and DE), freeze on every channel, opt-outs to do-not-contact, drafted answers, your decision; follow-up drafts when due | ✅ shipped, reading a live inbox needs Gmail credentials | [`replies.ts`](packages/outreach/src/replies.ts), [`inbox.ts`](packages/channels/src/inbox.ts) |
-| LinkedIn sending with warm-up and caps | 📋 phase 3 | |
+| LinkedIn via Unipile: connect without a note, message after acceptance, warm-up, daily and weekly caps, hours, back-off on limits (14-day simulation test) | ✅ shipped, mock-tested; live needs a Unipile account | [`linkedin.ts`](packages/outreach/src/linkedin.ts), [`channels/linkedin.ts`](packages/channels/src/linkedin.ts) |
+| LinkedIn replies, post-engager signal, A/B variants, semi-manual mode | 🛠 next (phase 3) | |
 | MCP server, REST API, webhooks | 📋 phase 5 | |
 | CRM sync: HubSpot, Attio, Pipedrive, Clay | 📋 phase 5 | |
 | Dashboard, browser extension, n8n node | 📋 phase 6 | |
@@ -290,20 +291,25 @@ Your decisions: `send`, `booking_link`, `snooze` (unfreezes after N days), `meet
 
 ## Sending safely
 
-Email sending is shipped; LinkedIn is phase 3. Every send is a **dry run** unless you pass `--live`:
+Email and LinkedIn sending are shipped. Every send is a **dry run** unless you pass `--live`:
 
 ```sh
 pnpm huntgtm sender add me --email you@yourdomain.example --name "Your Name" --daily 15 --warmup
 pnpm huntgtm sequence approve me "default email"
 pnpm huntgtm send run me            # dry run: shows what would go out and why the rest is held
 pnpm huntgtm send run me --live     # only with Gmail credentials, see docs/CREDENTIALS.md
+
+pnpm huntgtm queue build me --channel linkedin   # connect without a note, message after acceptance
+pnpm huntgtm sender add-linkedin me --name "Your Name" --warmup
+pnpm huntgtm linkedin tick me       # run every few minutes; most ticks do nothing on purpose
+pnpm huntgtm linkedin sync me       # pick up accepted connection requests
 ```
 
 The limits: Full detail in [docs/SAFETY.md](docs/SAFETY.md).
 
 | Rule | LinkedIn | Email |
 |---|---|---|
-| Warm-up | 5, 7, 10, 12, 15 invites a day over the first days | New inboxes start low and ramp |
+| Warm-up | 5, 7, 10, 12, then 15 invites a day | 5, 8, 12, 16, then 20 a day |
 | Daily cap | Default 15 invites, hard max 25, weekly max 100 | Per inbox, set per workspace |
 | Hours | Mon to Fri, 08:30 to 18:00 in the sender's timezone | Same |
 | Pacing | Random waits between actions, not every tick acts | Spread across the window |
@@ -311,7 +317,7 @@ The limits: Full detail in [docs/SAFETY.md](docs/SAFETY.md).
 | Stop | Any reply on any channel freezes the lead | Same |
 | Format | Connection requests without a note by default | Plain text, no tracking, opt-out line |
 
-LinkedIn sending will use [Unipile](https://www.unipile.com), which acts on your own account. Automating LinkedIn is against LinkedIn's user agreement and can get an account restricted; the caps above are conservative on purpose, and a semi-manual mode (queue plus one-click send) is planned for anyone who prefers no automation.
+LinkedIn sending uses [Unipile](https://www.unipile.com), which acts on your own account. Automating LinkedIn is against LinkedIn's user agreement and can get an account restricted; the caps above are conservative on purpose, and a 14-day simulated-clock test checks every one of them. A semi-manual mode (queue plus one-click send) is next, for anyone who prefers no automation.
 
 ## Data model
 

@@ -54,12 +54,14 @@ gantt
 
 ## P3: LinkedIn
 
-- [ ] Unipile connection, sender health
-- [ ] Sequencer: step graph, waits, conditions, freeze on reply
-- [ ] Pacing and warm-up from [SAFETY](SAFETY.md)
+- [x] Unipile client (resolve, invite, message, relations, inbox), mock-tested; errors mapped to limit, already, auth
+- [x] Sequencer: step graph, waits, invite then message after acceptance, freeze on reply
+- [x] Pacing and warm-up from [SAFETY](SAFETY.md): ramp, daily and weekly caps, hours, sparse ticks, random waits, 24/48/72h back-off with a single test invite
 - [ ] A/B variants per step with reply-rate comparison
 - [ ] Post-engager signal
-- Verify: 14-day simulated clock test of caps, hours, warm-up and stop-on-reply
+- [ ] LinkedIn replies into the same inbox
+- [ ] Semi-manual mode
+- Verified: 14-day simulated clock, 300 leads, a tick every 6 minutes: invites per day exactly 5, 7, 10, 12, 15 then 15, none on weekends, all between 08:30 and 18:00 Berlin, no notes, about a quarter of ticks act
 
 ## P4: scale email
 

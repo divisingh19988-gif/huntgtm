@@ -69,6 +69,7 @@ People at accounts. Email and LinkedIn URL are each unique when present.
 | `revision` | INTEGER | no | `1` |  |
 | `created_at` | TEXT | no | now |  |
 | `updated_at` | TEXT | no | now |  |
+| `linkedin_provider_id` | TEXT | yes |  |  |
 
 - Index `people_email`: `(email) WHERE email IS NOT NULL` (unique)
 - Index `people_linkedin`: `(linkedin_url) WHERE linkedin_url IS NOT NULL` (unique)
@@ -180,6 +181,8 @@ Your sending accounts: inboxes and LinkedIn profiles, each with hours, cap, warm
 | `health` | REAL | no | `1` |  |
 | `revision` | INTEGER | no | `1` |  |
 | `created_at` | TEXT | no | now |  |
+| `limited_until` | TEXT | yes |  |  |
+| `backoff_step` | INTEGER | no | `0` |  |
 
 - Unique: `(channel, address)`
 

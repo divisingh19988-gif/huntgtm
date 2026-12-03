@@ -140,6 +140,26 @@ describe("huntgtm cli", () => {
     expect(await main(["replies", "fetch", "me", "--live"], { ...deps, liveInbox: () => null })).toBe(2);
   });
 
+  it("runs LinkedIn in dry run: queue, approve, tick", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    await main(["signals", "run", "me", "--only", "hiring"], deps);
+    const csv = join(home, "people.csv");
+    writeFileSync(csv, "Name,LinkedIn,Title,Company,Country\nMara Klein,https://linkedin.com/in/mara,Head of Growth,Acme GmbH,DE\n");
+    await main(["import", "me", csv, "--source", "t"], deps);
+    await main(["queue", "build", "me", "--channel", "linkedin", "--no-llm"], deps);
+    const id = /\+ ([0-9a-f]{8})/.exec(lines.find((l) => l.includes("+ "))!)![1]!;
+    await main(["queue", "approve", "me", id], deps);
+    await main(["sequence", "approve", "me", "default linkedin"], deps);
+    await main(["sender", "add-linkedin", "me", "--name", "Me"], deps);
+    lines = [];
+    expect(await main(["linkedin", "tick", "me"], { ...deps, rng: () => 0 })).toBe(0);
+    expect(lines[0]).toBe("dry run: 1 would be done, 0 held, 0 skipped, 0 failed");
+    lines = [];
+    await main(["linkedin", "tick", "me"], { ...deps, rng: () => 0.9 });
+    expect(lines[0]).toBe("idle tick (most ticks do nothing on purpose)");
+    expect(await main(["linkedin", "tick", "me", "--live"], { ...deps, liveLinkedIn: () => null })).toBe(2);
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

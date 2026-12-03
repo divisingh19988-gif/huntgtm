@@ -11,6 +11,8 @@ Everything that needs an account or key, how to get it, and what works without i
 
 | Email sending from Gmail | `HUNTGTM_GMAIL_CLIENT_ID`, `HUNTGTM_GMAIL_CLIENT_SECRET`, `HUNTGTM_GMAIL_REFRESH_TOKEN` | Free | Google Cloud console: create an OAuth client (desktop app), enable the Gmail API, authorise the `gmail.send` and `gmail.readonly` scopes once and keep the refresh token | `send run` stays a dry run; `replies fetch --live` and `send run --live` refuse to start |
 
+| LinkedIn sending | `HUNTGTM_UNIPILE_DSN`, `HUNTGTM_UNIPILE_API_KEY`, `HUNTGTM_UNIPILE_ACCOUNT_ID` | Unipile: 7-day free trial, then EUR 49 a month for up to 10 connected accounts (checked 2026-12-02) | unipile.com, connect your LinkedIn through their hosted login, copy the DSN, API key and account id | `linkedin tick` stays a dry run; `--live` refuses to start |
+
 Sources that need nothing: Arbeitnow, Bundesagentur fuer Arbeit, EU-Startups and Tech.eu funding feeds.
 
 Rows are added here as each integration ships (email, LinkedIn, CRMs).

@@ -21,8 +21,8 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { addEmailSender, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
-import { DryRunTransport, GmailInbox, gmailFromEnv, type EmailTransport, type InboundEmail } from "@huntgtm/channels";
+import { addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, linkedinTick, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
 
@@ -39,6 +39,9 @@ export type Deps = {
   /** Real transports by provider, used only with --live. */
   liveTransports?: () => Record<string, EmailTransport>;
   /** Live inbox reader, used only with --live. */
+  liveLinkedIn?: () => LinkedInClient | null;
+  /** Random source for the LinkedIn scheduler (tests). */
+  rng?: () => number;
   liveInbox?: () => { fetchSince(since: Date): Promise<InboundEmail[]> } | null;
   now?: Date;
 };
@@ -51,13 +54,16 @@ Usage:
   huntgtm signals run <workspace> [--only hiring,funding,reddit]
   huntgtm signals list <workspace> [--type hiring] [--limit 20]
   huntgtm import <workspace> <file.csv> --source "<list name>" [--signal 0.4]
-  huntgtm queue build <workspace> [--limit 10] [--tier warm] [--no-llm]
+  huntgtm queue build <workspace> [--limit 10] [--tier warm] [--channel email|linkedin] [--no-llm]
   huntgtm queue list <workspace>
   huntgtm queue approve <workspace> <id>
   huntgtm queue edit <workspace> <id> --body-file <file> [--subject "..."]
   huntgtm queue skip <workspace> <id> [--reason "..."]
   huntgtm sender add <workspace> --email <address> --name "<from name>" [--provider gmail] [--daily 20] [--warmup]
+  huntgtm sender add-linkedin <workspace> --name "<you>" [--account <unipile account id>] [--daily 15] [--warmup]
   huntgtm sender list <workspace>
+  huntgtm linkedin tick <workspace> [--live]   one scheduler tick (run every few minutes); dry run unless --live
+  huntgtm linkedin sync <workspace> [--live]   mark accepted connection requests
   huntgtm sequence list <workspace>
   huntgtm sequence approve <workspace> <name>
   huntgtm send run <workspace> [--live]      dry run unless --live
@@ -93,6 +99,8 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       warmup: { type: "boolean" },
       live: { type: "boolean" },
       "from-file": { type: "string" },
+      channel: { type: "string" },
+      account: { type: "string" },
       days: { type: "string" },
     },
   });
@@ -204,7 +212,12 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         const tier = (values.tier ?? "warm") as "hot" | "warm" | "watching";
         if (!["hot", "warm", "watching"].includes(tier)) throw usage("--tier must be hot, warm or watching");
         const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
-        const r = await buildQueue(ws.db, ws.config, { llm, limit: Number(values.limit ?? 10) || 10, minTier: tier, now: deps.now });
+        const ch = values.channel ?? "email";
+        if (!["email", "linkedin"].includes(ch)) throw usage("--channel must be email or linkedin");
+        const r = await buildQueue(ws.db, ws.config, {
+          llm, limit: Number(values.limit ?? 10) || 10, minTier: tier, now: deps.now,
+          ...(ch === "linkedin" ? { sequenceName: "default linkedin", steps: DEFAULT_LINKEDIN_SEQUENCE } : {}),
+        });
         out(`considered ${r.considered} people with a company signal, queued ${r.queued.length}`);
         for (const q of r.queued) out(`  + ${q.messageId.slice(0, 8)}  ${q.tier.padEnd(5)} ${String(q.score).padStart(3)}  ${q.person}, ${q.company}  (${q.writer})`);
         const counts = new Map<string, number>();
@@ -267,8 +280,19 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         out(`added inbox ${values.email} (${values.provider ?? "gmail"}, ${daily}/day${values.warmup ? ", warming up" : ""})`);
         return 0;
       }
+      if (sub === "add-linkedin") {
+        if (!values.name) throw usage('sender add-linkedin <workspace> --name "<you>" [--account <id>]');
+        const live = !!values.account;
+        addLinkedInSender(ws.db, {
+          id: randomUUID(), label: values.name, accountId: values.account ?? "dry-run", provider: live ? "unipile" : "dry",
+          timezone: ws.config.timezone, dailyLimit: Number(values.daily ?? 15),
+          warmupStartedOn: values.warmup || live ? (deps.now ?? new Date()).toISOString().slice(0, 10) : undefined,
+        });
+        out(`added LinkedIn sender ${values.name} (${live ? "unipile" : "dry run"}, ${values.daily ?? 15}/day${values.warmup || live ? ", warming up" : ""})`);
+        return 0;
+      }
       if (sub === "list") {
-        const rows = ws.db.prepare("SELECT address, provider, daily_limit, status, warmup_started_on FROM senders ORDER BY created_at").all() as Record<string, string>[];
+        const rows = ws.db.prepare("SELECT channel || ' ' || address AS address, provider, daily_limit, status, warmup_started_on FROM senders ORDER BY created_at").all() as Record<string, string>[];
         if (!rows.length) out(`no inboxes: huntgtm sender add ${ws.slug} --email you@example.com --name "You"`);
         for (const r of rows) out(`${r.address}  ${r.provider}  ${r.daily_limit}/day  ${r.status}${r.warmup_started_on ? `  warm-up since ${r.warmup_started_on}` : ""}`);
         return 0;
@@ -321,6 +345,31 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       out(`${n("sent")} ${values.live ? "sent" : "would be sent"}, ${n("held")} held, ${n("skipped")} skipped, ${n("failed")} failed`);
       for (const r of results) if (r.status !== "sent") out(`  ${r.messageId.slice(0, 8)} ${r.status}: ${"reason" in r ? r.reason : r.error}`);
       return 0;
+    }
+
+    if (cmd === "linkedin") {
+      const ws = open(rest[0], deps);
+      let client: LinkedInClient;
+      if (values.live) {
+        const c = (deps.liveLinkedIn ?? (() => unipileFromEnv()))();
+        if (!c) throw usage("--live needs Unipile credentials: see docs/CREDENTIALS.md");
+        client = c;
+      } else client = new DryRunLinkedIn();
+      if (sub === "tick") {
+        const r = await linkedinTick(ws.db, { clients: values.live ? { unipile: client } : { dry: client, unipile: client }, now: deps.now, rng: deps.rng, sleep: deps.rng ? async () => {} : undefined });
+        if (!r.acted) out("idle tick (most ticks do nothing on purpose)");
+        else {
+          const n = (st: string) => r.outcomes.filter((o) => o.status === st).length;
+          out(`${values.live ? "" : "dry run: "}${n("sent")} ${values.live ? "done" : "would be done"}, ${n("held")} held, ${n("skipped")} skipped, ${n("failed")} failed`);
+          for (const o of r.outcomes) if (o.status !== "sent") out(`  ${o.messageId.slice(0, 8)} ${o.status}: ${"reason" in o ? o.reason : o.error}`);
+        }
+        return 0;
+      }
+      if (sub === "sync") {
+        out(`${await syncAcceptances(ws.db, client, deps.now)} connection requests accepted`);
+        return 0;
+      }
+      throw usage(`unknown linkedin action: ${sub}`);
     }
 
     if (cmd === "replies") {

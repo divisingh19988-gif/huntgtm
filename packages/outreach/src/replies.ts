@@ -184,7 +184,7 @@ export async function draftDueFollowups(db: Db, config: WorkspaceConfig, opts: {
     .prepare(
       `SELECT l.id, l.current_step, s.steps, p.full_name, p.title, p.language, a.name AS company
        FROM leads l JOIN sequences s ON s.id = l.sequence_id JOIN people p ON p.id = l.person_id LEFT JOIN accounts a ON a.id = p.account_id
-       WHERE l.frozen = 0 AND l.stage IN ('messaged','followed_up') AND l.current_step IS NOT NULL AND l.next_action_at <= ?
+       WHERE l.frozen = 0 AND l.stage IN ('accepted','messaged','followed_up') AND l.current_step IS NOT NULL AND l.next_action_at <= ?
          AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.lead_id = l.id AND m.step_id = l.current_step)
        LIMIT ?`,
     )

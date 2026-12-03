@@ -1,7 +1,7 @@
 # Sending safely
 
 > [!NOTE]
-> **Email: shipped.** Every rule in the email table below is enforced in [`send.ts`](../packages/outreach/src/send.ts) and covered by tests, except DNS checks and inbox health (phase 4). Sending is a dry run unless you pass `--live` with credentials.
+> **Email: shipped.** Every rule in the email table below is enforced in [`send.ts`](../packages/outreach/src/send.ts) and [`deliverability.ts`](../packages/outreach/src/deliverability.ts) and covered by tests. Sending is a dry run unless you pass `--live` with credentials.
 >
 > **LinkedIn: shipped** in [`linkedin.ts`](../packages/outreach/src/linkedin.ts), mock-tested, with a 14-day simulated-clock test that checks the warm-up, daily and weekly caps, weekdays, hours and back-off. Semi-manual mode is shipped. Not yet built: idle-day profile views and a restriction alert (an expired login already pauses the sender).
 
@@ -54,8 +54,8 @@ LinkedIn does not allow automation in its user agreement, and accounts that look
 | Opt-out | A short line in every email plus a List-Unsubscribe header. A reply like "unsubscribe", "not interested", "kein Interesse" or just "no" puts the address on do-not-contact for good and drops pending drafts |
 | Per-inbox caps | Set per sender; with `--warmup`, new inboxes send 5, 8, 12, 16, then 20 a day (or their own lower limit) |
 | Inbox pool | Leads stay with the inbox that first wrote to them; new leads go to the inbox with the most room today |
-| DNS | SPF, DKIM and DMARC checked before an inbox may send (phase 4) |
-| Health | Bounces and spam complaints lower an inbox's health; below the threshold it pauses itself (phase 4) |
+| DNS | `sender check` looks up MX, SPF, DMARC and DKIM (common selectors). A failing domain pauses the inbox; `send run --live` refuses custom-domain inboxes that were never checked. Consumer Gmail addresses are skipped |
+| Health | Bounces are read from the inbox (English and German). A hard bounce puts the address on do-not-contact and marks it invalid. Any spam complaint, or more than 5% hard bounces over 20+ sends in 14 days, pauses the inbox with the reason |
 | Hours | Same window as LinkedIn, in the sender's timezone |
 
 ## What gets logged

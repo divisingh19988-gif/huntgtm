@@ -5,7 +5,7 @@
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 <a href="https://nodejs.org"><img alt="Node 22.13+" src="https://img.shields.io/badge/node-22.13%2B-339933"></a>
 <a href="docs/SIGNALS.md"><img alt="Job sources: 9" src="https://img.shields.io/badge/job%20sources-9-22d3ee"></a>
-<a href="docs/SCHEMA.md"><img alt="Schema: 19 tables" src="https://img.shields.io/badge/schema-19%20tables-6f42c1"></a>
+<a href="docs/SCHEMA.md"><img alt="Schema: 20 tables" src="https://img.shields.io/badge/schema-20%20tables-6f42c1"></a>
 <a href="https://nodejs.org/api/sqlite.html"><img alt="Storage: node:sqlite" src="https://img.shields.io/badge/storage-node%3Asqlite%2C%200%20native%20deps-0f172a"></a>
 <a href="docs/ROADMAP.md"><img alt="Status: phase 4 of 7" src="https://img.shields.io/badge/status-phase%204%20of%207-f59e0b"></a>
 </p>
@@ -69,7 +69,7 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Area | Status | Where |
 |---|---|---|
 | Workspaces: one folder + SQLite file each, YAML config, slug validation | ✅ shipped | [`packages/core/src/workspace.ts`](packages/core/src/workspace.ts) |
-| Schema: 19 tables, migrations | ✅ shipped | [`packages/core/migrations`](packages/core/migrations) |
+| Schema: 20 tables, 4 migrations | ✅ shipped | [`packages/core/migrations`](packages/core/migrations) |
 | Safe edits: revision check, stale writes refused (409) | ✅ shipped | [`revision.ts`](packages/core/src/revision.ts) |
 | Safe retries: request ids, same id + different body refused | ✅ shipped | [`idempotency.ts`](packages/core/src/idempotency.ts) |
 | Do-not-contact by email, LinkedIn, domain, company | ✅ shipped | [`suppression.ts`](packages/core/src/suppression.ts) |
@@ -85,6 +85,8 @@ Every arrow marked "you" is a human decision. The engine prepares; you approve.
 | Message writer: local `claude -p`, rule checks, retries, template fallback | ✅ shipped | [`packages/writer`](packages/writer/src/writer.ts) |
 | Review queue: score, draft, approve / edit / skip, with revision checks | ✅ shipped | [`packages/outreach`](packages/outreach/src/queue.ts) |
 | Email sending: dry run by default, Gmail API (mock-tested), inbox pool, warm-up, hours, caps, opt-out line | ✅ shipped, live sending needs your Gmail credentials | [`send.ts`](packages/outreach/src/send.ts), [`email.ts`](packages/channels/src/email.ts) |
+| Deliverability: SPF, DKIM, DMARC and MX check per inbox, bounce and complaint handling, inbox health that pauses itself | ✅ shipped | [`deliverability.ts`](packages/outreach/src/deliverability.ts), [`dns.ts`](packages/channels/src/dns.ts) |
+| Approvals from Telegram, daily digest to Slack | 🛠 next (phase 4) | |
 | Reply triage: rule-based classes (EN and DE), freeze on every channel, opt-outs to do-not-contact, drafted answers, your decision; follow-up drafts when due | ✅ shipped, reading a live inbox needs Gmail credentials | [`replies.ts`](packages/outreach/src/replies.ts), [`inbox.ts`](packages/channels/src/inbox.ts) |
 | LinkedIn via Unipile: connect without a note, message after acceptance, warm-up, daily and weekly caps, hours, back-off on limits (14-day simulation test) | ✅ shipped, mock-tested; live needs a Unipile account | [`linkedin.ts`](packages/outreach/src/linkedin.ts), [`channels/linkedin.ts`](packages/channels/src/linkedin.ts) |
 | LinkedIn replies in the same inbox, semi-manual mode (you click, huntgtm keeps the caps) | ✅ shipped | [`linkedin.ts`](packages/outreach/src/linkedin.ts) |
@@ -311,6 +313,7 @@ Email and LinkedIn sending are shipped. Every send is a **dry run** unless you p
 
 ```sh
 pnpm huntgtm sender add me --email you@yourdomain.example --name "Your Name" --daily 15 --warmup
+pnpm huntgtm sender check me        # SPF, DKIM, DMARC, MX; a failing domain pauses the inbox
 pnpm huntgtm sequence approve me "default email"
 pnpm huntgtm send run me            # dry run: shows what would go out and why the rest is held
 pnpm huntgtm send run me --live     # only with Gmail credentials, see docs/CREDENTIALS.md

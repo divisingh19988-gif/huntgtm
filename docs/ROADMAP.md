@@ -66,7 +66,7 @@ gantt
 ## P4: scale email
 
 - [x] Inbox pool with per-inbox caps and lead stickiness (shipped early, in P2)
-- [ ] SPF, DKIM, DMARC checks; bounce and complaint handling; inbox health
+- [x] SPF, DKIM, DMARC and MX checks; bounce and complaint handling (EN and DE); inbox health with automatic pause
 - [ ] One inbox across channels; approvals from Slack or Telegram; daily digest
 
 ## P5: surfaces

@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { openDb } from "../packages/core/src/db.ts";
 
 const db = openDb(":memory:");
-const sql = readFileSync(new URL("../packages/core/migrations/0001_init.sql", import.meta.url), "utf8");
+const dir = new URL("../packages/core/migrations/", import.meta.url);
+const sql = (await import("node:fs")).readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
 
 // The comment block directly above each CREATE TABLE becomes its description.
 const notes = {};

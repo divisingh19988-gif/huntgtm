@@ -194,6 +194,26 @@ describe("huntgtm cli", () => {
     expect(lines[0]).toBe("no A/B results yet: add variants to a sequence step and send");
   });
 
+  it("checks sender DNS, refuses live sends from unchecked domains, splits bounces from replies", async () => {
+    await main(["init", "me", "--from", EXAMPLE], deps);
+    await main(["sender", "add", "me", "--email", "me@mydomain.example", "--name", "Me"], deps);
+    expect(await main(["send", "run", "me", "--live"], { ...deps, liveTransports: () => ({ gmail: { name: "x", live: true, send: async () => ({ providerId: "x" }) } }) })).toBe(2);
+    expect(errs.at(-1)).toContain("never had a DNS check");
+    lines = [];
+    const resolver = { resolveTxt: async () => { throw new Error("ENODATA"); }, resolveMx: async () => [] };
+    await main(["sender", "check", "me"], { ...deps, resolver });
+    expect(lines[0]).toBe("me@mydomain.example: NOT ready, inbox paused");
+    expect(lines).toContain("  FAIL SPF: no SPF record");
+    lines = [];
+    await main(["sender", "list", "me"], deps);
+    expect(lines[0]).toContain("paused (DNS: no SPF record");
+    const file = join(home, "in.json");
+    writeFileSync(file, JSON.stringify([{ providerId: "b1", from: "mailer-daemon@googlemail.com", subject: "Delivery Status Notification (Failure)", body: "wasn't delivered to x@y.example 550 5.1.1", receivedAt: "2026-12-02T10:00:00Z" }]));
+    lines = [];
+    await main(["replies", "fetch", "me", "--from-file", file, "--no-llm"], deps);
+    expect(lines[0]).toBe("1 bounces, 0 complaints");
+  });
+
   it("gives usage errors with exit code 2", async () => {
     expect(await main(["status", "nope"], deps)).toBe(2);
     expect(errs.at(-1)).toContain("workspace nope not found");

@@ -22,7 +22,7 @@ import {
   type RawJob,
   type SignalDraft,
 } from "@huntgtm/signals";
-import { variantReport, addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
+import { checkSender, ingestBounces, variantReport, addEmailSender, addLinkedInSender, DEFAULT_LINKEDIN_SEQUENCE, ingestLinkedInReplies, linkedinTick, manualTasks, markManualDone, syncAcceptances, approveMessage, approveSequence, buildQueue, decideReply, draftDueFollowups, editMessage, ingestReplies, listQueue, listReplies, resolveMessageId, sendDue, skipMessage, type Decision } from "@huntgtm/outreach";
 import { DryRunLinkedIn, DryRunTransport, GmailInbox, gmailFromEnv, unipileFromEnv, type EmailTransport, type InboundEmail, type LinkedInClient } from "@huntgtm/channels";
 import { randomUUID } from "node:crypto";
 import { claudeCli, type Llm } from "@huntgtm/writer";
@@ -41,6 +41,8 @@ export type Deps = {
   liveTransports?: () => Record<string, EmailTransport>;
   /** Live inbox reader, used only with --live. */
   liveLinkedIn?: () => LinkedInClient | null;
+  /** DNS resolver for sender checks (tests). */
+  resolver?: import("@huntgtm/channels").Resolver;
   /** Random source for the LinkedIn scheduler (tests). */
   rng?: () => number;
   liveInbox?: () => { fetchSince(since: Date): Promise<InboundEmail[]> } | null;
@@ -64,6 +66,7 @@ Usage:
   huntgtm queue skip <workspace> <id> [--reason "..."]
   huntgtm sender add <workspace> --email <address> --name "<from name>" [--provider gmail] [--daily 20] [--warmup]
   huntgtm sender add-linkedin <workspace> --name "<you>" [--account <unipile account id> | --manual] [--daily 15] [--warmup]
+  huntgtm sender check <workspace>             DNS check (SPF, DKIM, DMARC, MX) for every email inbox
   huntgtm sender list <workspace>
   huntgtm linkedin tick <workspace> [--live]   one scheduler tick (run every few minutes); dry run unless --live
   huntgtm linkedin sync <workspace> [--live]   mark accepted connection requests
@@ -326,10 +329,21 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         out(`added LinkedIn sender ${values.name} (${provider === "dry" ? "dry run" : provider}, ${values.daily ?? 15}/day${values.warmup || live ? ", warming up" : ""})`);
         return 0;
       }
+      if (sub === "check") {
+        const ids = ws.db.prepare("SELECT id, address FROM senders WHERE channel = 'email'").all() as { id: string; address: string }[];
+        if (!ids.length) out("no email inboxes to check");
+        for (const { id, address } of ids) {
+          const r = await checkSender(ws.db, id, { resolver: deps.resolver, now: deps.now });
+          out(`${address}: ${r.ok ? "ok" : "NOT ready, inbox paused"}${r.skipped ? ` (${r.skipped})` : ""}`);
+          if (!r.skipped) for (const [k, c] of Object.entries({ MX: r.mx, SPF: r.spf, DMARC: r.dmarc, DKIM: r.dkim })) out(`  ${c.ok ? "ok  " : "FAIL"} ${k}: ${c.detail}`);
+        }
+        return 0;
+      }
       if (sub === "list") {
-        const rows = ws.db.prepare("SELECT channel || ' ' || address AS address, provider, daily_limit, status, warmup_started_on FROM senders ORDER BY created_at").all() as Record<string, string>[];
+        const rows = ws.db.prepare("SELECT channel || ' ' || address AS address, provider, daily_limit, status, warmup_started_on, health, paused_reason, dns_ok FROM senders ORDER BY created_at").all() as Record<string, string | number | null>[];
         if (!rows.length) out(`no inboxes: huntgtm sender add ${ws.slug} --email you@example.com --name "You"`);
-        for (const r of rows) out(`${r.address}  ${r.provider}  ${r.daily_limit}/day  ${r.status}${r.warmup_started_on ? `  warm-up since ${r.warmup_started_on}` : ""}`);
+        for (const r of rows)
+          out(`${r.address}  ${r.provider}  ${r.daily_limit}/day  ${r.status}${r.paused_reason ? ` (${r.paused_reason})` : ""}  health ${r.health}${r.dns_ok === 1 ? "  dns ok" : r.dns_ok === 0 ? "  dns FAIL" : ""}${r.warmup_started_on ? `  warm-up since ${r.warmup_started_on}` : ""}`);
         return 0;
       }
       throw usage(`unknown sender action: ${sub}`);
@@ -369,6 +383,9 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
           return t;
         }))();
         if (!Object.keys(transports).length) throw usage("--live needs credentials: see docs/CREDENTIALS.md (Gmail)");
+        const unchecked = (ws.db.prepare("SELECT address FROM senders WHERE channel = 'email' AND status = 'active' AND dns_ok IS NULL").all() as { address: string }[])
+          .map((r) => r.address).filter((a) => !/@(gmail|googlemail)\.com$/.test(a));
+        if (unchecked.length) throw usage(`run huntgtm sender check ${ws.slug} first: ${unchecked.join(", ")} never had a DNS check`);
         out("LIVE: messages will really be sent");
       } else {
         const dry = new DryRunTransport();
@@ -448,6 +465,9 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
           emails = await inbox.fetchSince(new Date((deps.now ?? new Date()).getTime() - days * 86_400_000));
         } else throw usage("replies fetch <workspace> --from-file <replies.json> | --live");
         const llm = values["no-llm"] ? null : deps.llm === undefined ? claudeCli() : deps.llm;
+        const b = ingestBounces(ws.db, emails, deps.now);
+        if (b.bounces || b.complaints) out(`${b.bounces} bounces, ${b.complaints} complaints${b.paused.length ? `; paused ${b.paused.length} inbox(es), see huntgtm sender list` : ""}`);
+        emails = b.rest;
         const r = await ingestReplies(ws.db, emails, ws.config, { llm, now: deps.now });
         out(`${r.stored} new replies, ${r.duplicates} already seen, ${r.unmatched.length} from people not in this workspace`);
         const classes = Object.entries(r.byClass).map(([k, v]) => `${k.replace("_", " ")} ${v}`).join(", ");
